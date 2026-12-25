@@ -99,12 +99,13 @@ function boot() {
   const filesPanel = attachFilesPanel({
     container: document.getElementById('files-panel'),
     actions,
-    bridge,
     close: () => drawer.close(),
     recent: recentUi,
   });
   const settingsPanel = attachSettingsPanel({
     container: document.getElementById('settings-panel'),
+    bridge,
+    close: () => drawer.close(),
   });
 
   const gestures = attachDrawerGestures({

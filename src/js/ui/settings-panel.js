@@ -9,6 +9,7 @@ import { emitter } from '../core/emitter.js';
 import { store } from '../core/store.js';
 import { FONT_FAMILIES, LOCAL_FONT_PREFIX, sanitizeCustomFont } from '../core/fonts.js';
 import { numberRow, segmentedRow, selectRow, toggleRow } from './controls.js';
+import { attachVersionFooter } from './version-footer.js';
 
 const BASE_FONT_OPTIONS = FONT_FAMILIES.map((font) => ({ value: font.id, label: font.label }));
 
@@ -25,7 +26,7 @@ function resolvedTheme() {
   return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
 }
 
-export function attachSettingsPanel({ container }) {
+export function attachSettingsPanel({ container, bridge = null, close } = {}) {
   if (!container) return null;
   container.textContent = '';
   const body = document.createElement('div');
@@ -221,6 +222,8 @@ export function attachSettingsPanel({ container }) {
   addGroup('Modes & Appearance', [themeRow, typewriterRow, focusRow, dimRow]);
   addGroup('Behavior & Audio', [spellcheckRow, smartRow, autosaveRow, audioRow, statusRow]);
 
+  const versionFooter = attachVersionFooter({ container: body, bridge, close });
+
   function sync(config = store.get()) {
     fontRow.set(config.fontFamily);
     customFontRow.set(config.customFont);
@@ -250,6 +253,7 @@ export function attachSettingsPanel({ container }) {
     destroy() {
       offConfig();
       offTheme();
+      if (versionFooter) versionFooter.destroy();
       container.textContent = '';
     },
   };

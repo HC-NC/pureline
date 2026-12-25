@@ -4,7 +4,6 @@
  */
 
 import { emitter } from '../core/emitter.js';
-import { attachVersionFooter } from './version-footer.js';
 
 function el(tag, className, text) {
   const node = document.createElement(tag);
@@ -30,7 +29,7 @@ function formatRelativeTime(timestamp) {
   }
 }
 
-export function attachFilesPanel({ container, actions = {}, bridge = null, close, recent = null }) {
+export function attachFilesPanel({ container, actions = {}, close, recent = null }) {
   if (!container) return null;
   container.textContent = '';
   const body = el('div', 'drawer__body');
@@ -101,8 +100,6 @@ export function attachFilesPanel({ container, actions = {}, bridge = null, close
 
   renderRecent();
 
-  const versionFooter = attachVersionFooter({ container: body, bridge, close });
-
   const offs = [
     emitter.on('recent:changed', renderRecent),
     emitter.on('storage:saved', renderRecent),
@@ -115,7 +112,6 @@ export function attachFilesPanel({ container, actions = {}, bridge = null, close
     refresh: renderRecent,
     destroy() {
       for (const off of offs) off();
-      if (versionFooter) versionFooter.destroy();
       container.textContent = '';
     },
   };
