@@ -112,9 +112,10 @@ async function main() {
   const checkOnly = args.includes('--check');
   const startedAt = Date.now();
 
-  const { html, modules } = buildStandalone(ROOT);
-  const rawLauncher = buildLauncher(ROOT, html);
+  const { html: rawHtml, modules } = buildStandalone(ROOT);
   const version = resolveVersion();
+  const html = rawHtml.replace(/'__PURELINE_VERSION__'/g, () => JSON.stringify(String(version)));
+  const rawLauncher = buildLauncher(ROOT, html);
   const launcher = rawLauncher
     ? rawLauncher.replace("'__PURELINE_VERSION__'", () => JSON.stringify(String(version)))
     : null;

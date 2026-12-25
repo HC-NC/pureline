@@ -10,6 +10,7 @@
   <script>
     /* First-paint theme guard: resolve the persisted theme before CSS renders. */
     (function () {
+      window.__purelineVersion = '__PURELINE_VERSION__';
       try {
         if (window.__purelineHost === 'scriptable') {
           document.documentElement.setAttribute('data-platform', 'scriptable');

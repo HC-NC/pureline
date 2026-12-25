@@ -211,20 +211,51 @@
 .files-update {
   margin-top: auto;
   padding-top: 1rem;
+  color: var(--ink-faint);
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
 }
 
-.files-update__button {
+.files-update__row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 0.5rem;
-  width: 100%;
 }
 
-.files-update__version {
-  color: var(--ink-faint);
-  font-size: 0.75rem;
+.files-update__brand {
   font-variant-numeric: tabular-nums;
+}
+
+.files-update__check {
+  padding: 0;
+  color: var(--ink-soft);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.files-update__check:hover,
+.files-update__check:focus-visible {
+  color: var(--accent);
+  outline: none;
+}
+
+.files-update__check:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.files-update__status {
+  min-height: 1em;
+  margin: 0.35rem 0 0;
+  color: var(--ink-faint);
+}
+
+.files-update__link {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
 }
 
 /* --- Settings panel ---------------------------------------------------- */
