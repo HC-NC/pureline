@@ -96,7 +96,7 @@ use `localStorage`.
 
 ## Development
 
-```sh
+```bash
 npm run check   # validate and bundle in memory
 npm test        # pure node:test unit tests (no browser)
 npm run build   # write dist/ (HTML, Scriptable launcher, PWA files)

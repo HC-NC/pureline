@@ -121,8 +121,24 @@ jobs:
       - run: npm run build
       - name: Init Android project
         run: npm run tauri -- android init --ci
+      - name: Cache Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          build-root-directory: src-tauri/gen/android
       - name: Build APK
-        run: npm run tauri -- android build --apk
+        env:
+          GRADLE_OPTS: "-Dorg.gradle.workers.max=2"
+        run: |
+          for attempt in 1 2 3; do
+            if npm run tauri -- android build --apk; then
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Android build failed (attempt $attempt/3), retrying in 15s..."
+              sleep 15
+            fi
+          done
+          exit 1
       - name: Stage artifacts
         run: |
           mkdir -p release
