@@ -26,7 +26,8 @@ The app works offline after the first load; use the browser's "Install app" /
 
 Download the release binary for your platform:
 
-- **Windows:** `Pureline-*-setup.exe` — run the installer.
+- **Windows:** `Pureline-*-setup.exe` runs the installer; `Pureline-windows-x64-portable.exe`
+  is a standalone single-file build that runs without installing.
 - **macOS:** `Pureline-*.dmg` — open and drag Pureline to Applications.
 - **Linux:** `Pureline-*.AppImage` — `chmod +x` and run.
 
