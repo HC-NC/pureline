@@ -1,19 +1,35 @@
 /**
- * typewriter.js — keeps the caret line vertically centred in the visible
- * viewport. The visible area comes from window.visualViewport (height and
- * offsetTop), which is what accounts for the iOS on-screen keyboard; the
- * .app frame is sized from the same values by editor/viewport.js.
+ * typewriter.js — keeps the caret line vertically centred in the scroller.
+ * The visible area is the scroller itself (which follows visualViewport via
+ * editor/viewport.js and the .app frame), so centring uses the scroller's own
+ * bounding rect rather than assuming viewport coordinates.
  *
  * Re-centres are coalesced into one animation frame and tweened smoothly.
- * User scrolling (wheel / touch drag) suppresses centring so the page never
- * fights the finger; the next caret/typing/viewport event resumes it.
+ * User scrolling (wheel / touch drag / external scroll events) suppresses
+ * centring without a timer; the next typing key, caret move, or pointer tap
+ * resumes it immediately.
  */
 
 import { emitter } from '../core/emitter.js';
-import { ownerParagraph } from './caret.js';
+import { getCaretInfo, ownerParagraph } from './caret.js';
 import { paragraphText } from './paragraphs.js';
+import { computeCenteredScrollTop } from './typewriter-math.js';
 
 const TEXT_NODE = 3;
+const RESUME_KEYS = new Set([
+  'Enter',
+  'Backspace',
+  'Delete',
+  'Tab',
+  'ArrowUp',
+  'ArrowDown',
+  'ArrowLeft',
+  'ArrowRight',
+  'Home',
+  'End',
+  'PageUp',
+  'PageDown',
+]);
 
 function rectInfo(rect) {
   if (!rect || !(rect.height > 0)) return null;
@@ -21,20 +37,17 @@ function rectInfo(rect) {
 }
 
 function emptyParagraphRect(activeParagraph, range) {
-  let rects = [];
   try {
-    rects = typeof range.getClientRects === 'function' ? Array.from(range.getClientRects()) : [];
+    const collapsed = document.createRange();
+    collapsed.setStart(range.startContainer, range.startOffset);
+    collapsed.collapse(true);
+    const collapsedInfo = rectInfo(collapsed.getBoundingClientRect());
+    if (collapsedInfo) return collapsedInfo;
   } catch (err) {
-    rects = [];
-  }
-  for (const clientRect of rects) {
-    const info = rectInfo(clientRect);
-    if (info) return info;
+    /* fall through to the line-box estimate */
   }
   const pRect = activeParagraph.getBoundingClientRect();
-  const info = rectInfo(pRect);
-  if (info) return info;
-  const lineHeight = parseFloat(window.getComputedStyle(activeParagraph).lineHeight) || pRect.height || 24;
+  const lineHeight = parseFloat(window.getComputedStyle(activeParagraph).lineHeight) || 24;
   return { top: pRect.top, bottom: pRect.top + lineHeight, height: lineHeight };
 }
 
@@ -59,7 +72,7 @@ function stepBackward(data, offset) {
 /**
  * Measures the caret's current line box in layout-viewport coordinates.
  * Uses the adjacent character's client rect (never inserts marker nodes), and
- * the placeholder <br> / paragraph line box for an empty paragraph.
+ * the collapsed caret rect / first line box for an empty paragraph.
  */
 export function getCaretRect(article) {
   const sel = window.getSelection();
@@ -111,26 +124,42 @@ export function getCaretRect(article) {
  * @param {{ editor: HTMLElement, scroller: HTMLElement, store: object }} deps
  */
 export function attachTypewriter({ editor, scroller, store }) {
-  const now = () => (window.performance && performance.now ? performance.now() : Date.now());
   let enabled = Boolean(store.get('typewriter'));
   let raf = 0;
   let tween = null;
-  let suppressUntil = 0;
+  let suppressed = false;
+  let programmaticTop = null;
+  let lastCaretKey = null;
+
+  function cancelFrame() {
+    if (raf) {
+      window.cancelAnimationFrame(raf);
+      raf = 0;
+    }
+  }
+
+  function writeScroll(top) {
+    if (Math.abs(scroller.scrollTop - top) < 0.01) return;
+    programmaticTop = top;
+    scroller.scrollTop = top;
+  }
 
   /**
    * Target scrollTop that puts the caret line's centre at the centre of the
-   * visual viewport. Layout coordinates: visual viewport spans
-   * [offsetTop, offsetTop + height]; caret rect is in layout-viewport coords.
+   * scroller viewport.
    */
   function targetScrollTop() {
     const rect = getCaretRect(editor);
     if (!rect) return null;
-    const vv = window.visualViewport;
-    const vvHeight = vv ? vv.height : window.innerHeight;
-    const vvTop = vv ? vv.offsetTop : 0;
+    const box = scroller.getBoundingClientRect();
     const caretCenter = (rect.top + rect.bottom) / 2;
-    const viewCenter = vvTop + vvHeight / 2;
-    return scroller.scrollTop + (caretCenter - viewCenter);
+    return computeCenteredScrollTop({
+      scrollTop: scroller.scrollTop,
+      scrollerTop: box.top,
+      clientHeight: scroller.clientHeight,
+      caretCenter,
+      scrollHeight: scroller.scrollHeight,
+    });
   }
 
   function step(frameTime) {
@@ -139,71 +168,99 @@ export function attachTypewriter({ editor, scroller, store }) {
       tween = null;
       return;
     }
+    if (suppressed) {
+      tween = null;
+      return;
+    }
+
     if (tween) {
       const progress = Math.min(1, (frameTime - tween.start) / tween.duration);
       const eased = 1 - Math.pow(1 - progress, 3);
-      scroller.scrollTop = tween.from + (tween.to - tween.from) * eased;
+      writeScroll(tween.from + (tween.to - tween.from) * eased);
       if (progress < 1) {
         raf = window.requestAnimationFrame(step);
         return;
       }
       tween = null;
     }
-    if (now() < suppressUntil) return;
 
     const target = targetScrollTop();
     if (target == null) return;
-    const max = Math.max(0, scroller.scrollHeight - scroller.clientHeight);
-    const goal = Math.min(max, Math.max(0, target));
     const from = scroller.scrollTop;
-    const delta = goal - from;
+    const delta = target - from;
     if (Math.abs(delta) < 0.5) return;
 
     const reduced = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     if (reduced || Math.abs(delta) > scroller.clientHeight * 2.5) {
-      scroller.scrollTop = goal;
+      writeScroll(target);
       return;
     }
-    tween = { from, to: goal, start: frameTime, duration: 140 };
+    tween = { from, to: target, start: frameTime, duration: 140 };
     raf = window.requestAnimationFrame(step);
   }
 
   function schedule() {
-    if (!enabled) return;
-    if (now() < suppressUntil) return;
+    if (!enabled || suppressed) return;
     tween = null; // recompute from the current scroll position on the next frame
     if (!raf) raf = window.requestAnimationFrame(step);
   }
 
-  function suppress(ms = 400) {
-    suppressUntil = Math.max(suppressUntil, now() + ms);
+  /** Manual scrolling: stop fighting the finger/pointer until the user edits or moves the caret. */
+  function suppress() {
+    suppressed = true;
     tween = null;
+    cancelFrame();
   }
 
-  // Typing and structural edits (Enter, Tab, paste, merges) always resume
-  // centring immediately, even if a wheel/touch scroll just suppressed it.
+  /** Typing, navigation, taps, and caret moves always resume centring immediately. */
   function resume() {
-    suppressUntil = 0;
+    suppressed = false;
     schedule();
   }
 
   const onEditorInput = () => resume();
-  const onSelectionChange = () => {
-    const sel = window.getSelection();
-    if (!sel || !sel.anchorNode || !editor.contains(sel.anchorNode)) return;
-    schedule();
+
+  const onKeyDown = (event) => {
+    const key = event.key;
+    if (RESUME_KEYS.has(key) || (typeof key === 'string' && key.length === 1)) resume();
   };
-  const onWheel = () => suppress(400);
-  const onTouchMove = () => suppress(400);
+
+  const onPointerUp = (event) => {
+    if (editor.contains(event.target)) resume();
+  };
+
+  const onSelectionChange = () => {
+    const info = getCaretInfo(editor);
+    if (!info) return;
+    const key = `${info.paragraphIndex}:${info.charOffset}`;
+    if (key === lastCaretKey) return;
+    lastCaretKey = key;
+    resume();
+  };
+
+  const onWheel = () => suppress();
+  const onTouchMove = () => suppress();
+
+  // External scroll events (scrollbar drag, keyboard scroll, momentum) also
+  // suppress centring. Scroll events caused by our own writes are ignored.
+  const onScroll = () => {
+    if (programmaticTop != null && Math.abs(scroller.scrollTop - programmaticTop) <= 0.5) return;
+    programmaticTop = null;
+    suppress();
+  };
+
   const onViewportChange = () => {
     // Keyboard show/hide, rotation, pinch: the desired centre moved, so stale
     // scroll suppression must not block the re-centre.
-    suppressUntil = 0;
+    suppressed = false;
     schedule();
   };
 
   editor.addEventListener('input', onEditorInput);
+  editor.addEventListener('keydown', onKeyDown);
+  editor.addEventListener('pointerup', onPointerUp);
   document.addEventListener('selectionchange', onSelectionChange);
+  scroller.addEventListener('scroll', onScroll, { passive: true });
   scroller.addEventListener('wheel', onWheel, { passive: true });
   scroller.addEventListener('touchmove', onTouchMove, { passive: true });
   window.addEventListener('resize', onViewportChange);
@@ -214,10 +271,15 @@ export function attachTypewriter({ editor, scroller, store }) {
   }
 
   const offChange = emitter.on('editor:change', () => resume());
-  const offLoad = emitter.on('editor:load', () => resume());
+  const offLoad = emitter.on('editor:load', () => {
+    // Editor.setText may have reset scrollTop before emitting this event.
+    programmaticTop = scroller.scrollTop;
+    lastCaretKey = null;
+    resume();
+  });
   const offViewport = emitter.on('viewport:resize', () => {
     // viewport.js has already written --vvh/--vv-top for this frame.
-    suppressUntil = 0;
+    suppressed = false;
     schedule();
   });
   const offConfig = emitter.on('config', (config) => {
@@ -226,28 +288,26 @@ export function attachTypewriter({ editor, scroller, store }) {
     enabled = next;
     if (!enabled) {
       tween = null;
-      if (raf) {
-        window.cancelAnimationFrame(raf);
-        raf = 0;
-      }
+      cancelFrame();
       return;
     }
-    suppressUntil = 0;
-    schedule();
+    resume();
   });
 
   return {
     /** Cancels suppression and re-centres on the next frame. */
     refresh() {
-      suppressUntil = 0;
-      schedule();
+      resume();
     },
     /** Current desired scrollTop for the caret (used by tests/diagnostics). */
     computeTarget: targetScrollTop,
     destroy() {
-      if (raf) window.cancelAnimationFrame(raf);
+      cancelFrame();
       editor.removeEventListener('input', onEditorInput);
+      editor.removeEventListener('keydown', onKeyDown);
+      editor.removeEventListener('pointerup', onPointerUp);
       document.removeEventListener('selectionchange', onSelectionChange);
+      scroller.removeEventListener('scroll', onScroll);
       scroller.removeEventListener('wheel', onWheel);
       scroller.removeEventListener('touchmove', onTouchMove);
       window.removeEventListener('resize', onViewportChange);

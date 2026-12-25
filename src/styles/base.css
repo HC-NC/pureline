@@ -60,7 +60,7 @@ button {
 .scroller {
   flex: 1 1 auto;
   height: var(--vvh);
-  padding-block: 48vh 52vh;
+  padding-block: calc(var(--vvh, 100dvh) * 0.5);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
