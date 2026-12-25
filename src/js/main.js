@@ -14,6 +14,8 @@ import { attachHud } from './ui/hud.js';
 import { attachShortcuts } from './ui/shortcuts.js';
 import { applyModeClasses, toggleAudio, toggleFocus, toggleTypewriter } from './ui/modes.js';
 import { toggleTheme } from './ui/theme.js';
+import { installStorageBridge } from './storage/bridge.js';
+import { attachDocumentSession } from './storage/autosave.js';
 
 function boot() {
   store.init();
@@ -25,6 +27,7 @@ function boot() {
   const article = document.getElementById('editor');
   const scroller = document.getElementById('scroller');
   const editor = article ? new Editor(article) : null;
+  const bridge = installStorageBridge();
 
   const actions = {
     open: () => {},
@@ -45,11 +48,21 @@ function boot() {
   if (hud) hud.setSaveState('new');
   attachShortcuts({ actions, hideHud: () => hud && hud.hide() });
 
+  let session = null;
+  if (editor) {
+    session = attachDocumentSession({ editor, hud, bridge });
+    actions.open = () => session.open();
+    actions.save = () => session.save();
+    session.restore();
+  }
+
   window.__pureline = {
     editor,
     hud,
     actions,
     typewriter,
+    bridge,
+    session,
     getText: () => (editor ? editor.getText() : ''),
     setText: (text) => {
       if (editor) editor.setText(String(text == null ? '' : text));
