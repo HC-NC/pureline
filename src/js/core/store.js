@@ -26,7 +26,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   fontSize: 19,
   columnWidth: 34,
   dim: 0.28,
-  focusUnit: 'paragraph',
+  focusUnit: 'off',
   typewriter: false,
   muted: false,
 });

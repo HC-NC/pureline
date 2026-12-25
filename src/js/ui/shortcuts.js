@@ -1,0 +1,65 @@
+/**
+ * shortcuts.js — keyboard map (Cmd on Apple platforms, Ctrl elsewhere).
+ *
+ *   Mod+S          save now
+ *   Mod+O          open file
+ *   Mod+Shift+F    toggle focus mode
+ *   Mod+Shift+T    toggle typewriter mode
+ *   Mod+Shift+D    toggle light/dark theme
+ *   Mod+Shift+M    toggle typing audio (mute)
+ *   Escape         hide HUD
+ */
+
+import { toggleAudio, toggleFocus, toggleTypewriter } from './modes.js';
+import { toggleTheme } from './theme.js';
+
+export function attachShortcuts({ actions = {}, hideHud } = {}) {
+  const onKeyDown = (event) => {
+    if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+
+    if (event.key === 'Escape' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+      if (typeof hideHud === 'function') hideHud();
+      return;
+    }
+
+    const mod = event.metaKey || event.ctrlKey;
+    if (!mod || event.altKey) return;
+    const key = (event.key || '').toLowerCase();
+
+    if (key === 's') {
+      event.preventDefault();
+      if (typeof actions.save === 'function') actions.save();
+      return;
+    }
+    if (key === 'o') {
+      event.preventDefault();
+      if (typeof actions.open === 'function') actions.open();
+      return;
+    }
+    if (!event.shiftKey) return;
+
+    switch (key) {
+      case 'f':
+        event.preventDefault();
+        toggleFocus();
+        break;
+      case 't':
+        event.preventDefault();
+        toggleTypewriter();
+        break;
+      case 'd':
+        event.preventDefault();
+        toggleTheme();
+        break;
+      case 'm':
+        event.preventDefault();
+        toggleAudio();
+        break;
+      default:
+        break;
+    }
+  };
+
+  window.addEventListener('keydown', onKeyDown);
+  return () => window.removeEventListener('keydown', onKeyDown);
+}
