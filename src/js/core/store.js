@@ -5,14 +5,15 @@
  *
  * Config shape (pureline.config.v1):
  *   theme       'auto' | 'light' | 'dark'
- *   pGap        number, em (0 = book style, no gap between paragraphs)
- *   pIndent     number, em (first-line indent for every paragraph but the first)
+ *   pGap        CSS length (default '0.25em')
+ *   pIndent     CSS length (default '1.5em', first-line indent on every paragraph)
  *   fontSize    number, px
  *   columnWidth number, rem
  *   dim         number, 0..1 (opacity of inactive paragraphs in focus mode)
  *   focusUnit   'paragraph' | 'sentence' | 'off'  (sentence reserved; v1 implements paragraph)
  *   typewriter  boolean
  *   muted       boolean
+ *   spellcheck  boolean (default false)
  */
 
 import { emitter } from './emitter.js';
@@ -21,19 +22,23 @@ export const STORAGE_KEY = 'pureline.config.v1';
 
 export const DEFAULT_CONFIG = Object.freeze({
   theme: 'auto',
-  pGap: 0,
-  pIndent: 1.5,
+  pGap: '0.25em',
+  pIndent: '1.5em',
   fontSize: 19,
   columnWidth: 34,
   dim: 0.28,
   focusUnit: 'off',
   typewriter: false,
   muted: false,
+  spellcheck: false,
 });
 
+const LENGTH_LIMITS = {
+  pGap: { em: 2 },
+  pIndent: { em: 4 },
+};
+
 const RANGES = {
-  pGap: [0, 2],
-  pIndent: [0, 4],
   fontSize: [15, 28],
   columnWidth: [24, 52],
   dim: [0.1, 0.8],
@@ -50,10 +55,32 @@ function clamp(value, [min, max]) {
   return Math.min(max, Math.max(min, value));
 }
 
+function sanitizeLength(raw, key) {
+  const fallback = DEFAULT_CONFIG[key];
+  const maxEm = LENGTH_LIMITS[key].em;
+  // Legacy numeric config values were interpreted as em.
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    const value = clamp(raw, [0, maxEm]);
+    return `${Math.round(value * 10000) / 10000}em`;
+  }
+  if (typeof raw === 'string') {
+    const match = /^\s*(-?\d*\.?\d+)(em|rem|px)\s*$/.exec(raw);
+    if (match) {
+      const unit = match[2];
+      const max = unit === 'px' ? maxEm * 48 : maxEm;
+      const value = clamp(Number(match[1]), [0, max]);
+      if (Number.isFinite(value)) return `${Math.round(value * 10000) / 10000}${unit}`;
+    }
+  }
+  return fallback;
+}
+
 function sanitize(raw) {
   const out = { ...DEFAULT_CONFIG };
   if (!raw || typeof raw !== 'object') return out;
   if (THEMES.has(raw.theme)) out.theme = raw.theme;
+  out.pGap = sanitizeLength(raw.pGap, 'pGap');
+  out.pIndent = sanitizeLength(raw.pIndent, 'pIndent');
   for (const key of Object.keys(RANGES)) {
     const value = raw[key];
     if (typeof value === 'number' && Number.isFinite(value)) {
@@ -63,6 +90,7 @@ function sanitize(raw) {
   if (FOCUS_UNITS.has(raw.focusUnit)) out.focusUnit = raw.focusUnit;
   if (typeof raw.typewriter === 'boolean') out.typewriter = raw.typewriter;
   if (typeof raw.muted === 'boolean') out.muted = raw.muted;
+  if (typeof raw.spellcheck === 'boolean') out.spellcheck = raw.spellcheck;
   return out;
 }
 
@@ -100,11 +128,17 @@ export function applyConfig(next = config) {
   const root = document.documentElement;
   const resolved = resolveTheme(next.theme);
   root.dataset.theme = resolved;
-  root.style.setProperty('--p-gap', next.pGap === 0 ? '0px' : `${next.pGap}em`);
-  root.style.setProperty('--p-indent', `${next.pIndent}em`);
+  root.style.setProperty('--p-gap', next.pGap);
+  root.style.setProperty('--p-indent', next.pIndent);
   root.style.setProperty('--font-size', `${next.fontSize}px`);
   root.style.setProperty('--column-width', `${next.columnWidth}rem`);
   root.style.setProperty('--dim', String(next.dim));
+  const editor = document.getElementById('editor');
+  if (editor) {
+    const spellcheck = Boolean(next.spellcheck);
+    editor.spellcheck = spellcheck;
+    editor.setAttribute('spellcheck', spellcheck ? 'true' : 'false');
+  }
   const meta = document.querySelector('meta[name="theme-color"]');
   if (meta) meta.setAttribute('content', THEME_COLORS[resolved]);
   return resolved;

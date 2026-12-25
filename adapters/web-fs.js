@@ -61,6 +61,21 @@ async function idbSet(key, value) {
   }
 }
 
+async function idbDelete(key) {
+  const db = await openDb();
+  try {
+    await new Promise((resolve, reject) => {
+      const tx = db.transaction(HANDLE_STORE, 'readwrite');
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error || new Error('IndexedDB delete failed'));
+      tx.onabort = () => reject(tx.error || new Error('IndexedDB delete aborted'));
+      tx.objectStore(HANDLE_STORE).delete(key);
+    });
+  } finally {
+    db.close();
+  }
+}
+
 async function ensurePermission(handle, mode) {
   if (!handle || typeof handle.queryPermission !== 'function') return true;
   const options = { mode };
@@ -181,5 +196,20 @@ export function createWebFsAdapter() {
     }
   }
 
-  return { kind: 'web-fs', openFile, saveFile, loadLastFile };
+  /** Forgets the active file/handle so the next explicit save prompts for a location. */
+  function detach() {
+    const run = queue.then(async () => {
+      currentHandle = null;
+      memoryHandle = null;
+      try {
+        await idbDelete(LAST_FILE_KEY);
+      } catch (err) {
+        // IndexedDB unavailable: the in-memory handle is already detached.
+      }
+    });
+    queue = run.then(() => {}, () => {});
+    return run;
+  }
+
+  return { kind: 'web-fs', openFile, saveFile, loadLastFile, detach };
 }

@@ -28,13 +28,14 @@
 <body>
   <div class="edge" id="hud-edge" aria-hidden="true"></div>
 
-  <header class="hud" id="hud" data-open="false" aria-hidden="true">
+  <header class="hud" id="hud" data-open="false" aria-hidden="false">
     <div class="hud__doc">
       <span class="hud__name" id="doc-name">Untitled</span>
       <span class="hud__dot" id="save-dot" data-state="idle" aria-hidden="true"></span>
       <span class="hud__status" id="save-status" data-state="idle"></span>
     </div>
     <nav class="hud__actions" aria-label="Editor controls">
+      <button type="button" class="hud__action" id="btn-new" data-action="new">New</button>
       <button type="button" class="hud__action" id="btn-open" data-action="open">Open</button>
       <button type="button" class="hud__action" id="btn-theme" data-action="theme" aria-pressed="false">Theme</button>
       <button type="button" class="hud__action" id="btn-focus" data-action="focus" aria-pressed="false">Focus</button>
@@ -48,7 +49,7 @@
         class="editor"
         id="editor"
         contenteditable="true"
-        spellcheck="true"
+        spellcheck="false"
         autocapitalize="sentences"
         autocomplete="off"
         role="textbox"

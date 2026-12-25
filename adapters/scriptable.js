@@ -5,7 +5,7 @@
  * runs fully offline inside a Scriptable WebView.
  *
  * Page -> native: the page navigates a hidden iframe to
- *   pureline://action?type=open|save|saveAs|ready
+ *   pureline://action?type=open|save|saveAs|ready|new
  * and shouldAllowRequest cancels the navigation and handles the action.
  *
  * Native -> page: evaluateJavaScript drives window.__pureline:
@@ -16,7 +16,8 @@
  * Documents live as plain .txt files in the Scriptable iCloud documents
  * directory when iCloud is available, otherwise in local documents. Autosave
  * writes directly to the active file; the last file name is remembered in a
- * small local state file so the next launch restores it.
+ * small local state file so the next launch restores it. A New document
+ * (type=new) clears the active file and remembered name.
  */
 
 (async function () {
@@ -285,6 +286,12 @@
     writeState(activeName);
   }
 
+  async function handleNew() {
+    activePath = null;
+    activeName = null;
+    writeState(null);
+  }
+
   async function promptSaveName(defaultName) {
     var alert = new Alert();
     alert.title = 'Save As';
@@ -302,7 +309,7 @@
     var nextPath = activePath;
     var nextName = activeName;
 
-    if (action === 'saveAs') {
+    if (action === 'saveAs' || !nextPath) {
       var chosen = await promptSaveName(activeName || suggestFileName(content));
       if (!chosen) {
         await safeEval('window.__pureline.nativeSaveCanceled()');
@@ -316,10 +323,6 @@
         nextPath = target.path;
         nextName = target.name;
       }
-    } else if (!nextPath) {
-      var fresh = uniqueTarget(fm, suggestFileName(content));
-      nextPath = fresh.path;
-      nextName = fresh.name;
     }
 
     fm.writeString(nextPath, content);
@@ -334,6 +337,7 @@
       .then(function () {
         if (type === 'ready') return handleReady();
         if (type === 'open') return handleOpen();
+        if (type === 'new') return handleNew();
         if (type === 'save' || type === 'saveAs') return handleSave(type);
         return null;
       })
@@ -377,7 +381,7 @@
     var url = request && request.url ? String(request.url) : '';
     if (url.indexOf('pureline://') !== 0) return true;
     var type = actionType(url);
-    if (type === 'open' || type === 'save' || type === 'saveAs' || type === 'ready') {
+    if (type === 'open' || type === 'save' || type === 'saveAs' || type === 'ready' || type === 'new') {
       if (loaded) runAction(type);
       else queue.push(type);
     }

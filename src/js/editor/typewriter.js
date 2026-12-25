@@ -20,6 +20,24 @@ function rectInfo(rect) {
   return { top: rect.top, bottom: rect.bottom, height: rect.height };
 }
 
+function emptyParagraphRect(activeParagraph, range) {
+  let rects = [];
+  try {
+    rects = typeof range.getClientRects === 'function' ? Array.from(range.getClientRects()) : [];
+  } catch (err) {
+    rects = [];
+  }
+  for (const clientRect of rects) {
+    const info = rectInfo(clientRect);
+    if (info) return info;
+  }
+  const pRect = activeParagraph.getBoundingClientRect();
+  const info = rectInfo(pRect);
+  if (info) return info;
+  const lineHeight = parseFloat(window.getComputedStyle(activeParagraph).lineHeight) || pRect.height || 24;
+  return { top: pRect.top, bottom: pRect.top + lineHeight, height: lineHeight };
+}
+
 function stepForward(data, offset) {
   const code = data.charCodeAt(offset);
   if (code >= 0xd800 && code <= 0xdbff && offset + 1 < data.length) {
@@ -52,12 +70,7 @@ export function getCaretRect(article) {
   if (!p) return null;
 
   if (paragraphText(p) === '') {
-    const only = p.firstChild;
-    const fromPlaceholder = only && only.nodeName === 'BR' ? rectInfo(only.getBoundingClientRect()) : null;
-    if (fromPlaceholder) return fromPlaceholder;
-    const pr = p.getBoundingClientRect();
-    const lineHeight = parseFloat(window.getComputedStyle(p).lineHeight) || pr.height || 24;
-    return { top: pr.top, bottom: pr.top + lineHeight, height: lineHeight };
+    return emptyParagraphRect(p, range);
   }
 
   const node = range.startContainer;
@@ -167,7 +180,14 @@ export function attachTypewriter({ editor, scroller, store }) {
     tween = null;
   }
 
-  const onEditorInput = () => schedule();
+  // Typing and structural edits (Enter, Tab, paste, merges) always resume
+  // centring immediately, even if a wheel/touch scroll just suppressed it.
+  function resume() {
+    suppressUntil = 0;
+    schedule();
+  }
+
+  const onEditorInput = () => resume();
   const onSelectionChange = () => {
     const sel = window.getSelection();
     if (!sel || !sel.anchorNode || !editor.contains(sel.anchorNode)) return;
@@ -193,7 +213,8 @@ export function attachTypewriter({ editor, scroller, store }) {
     vv.addEventListener('scroll', onViewportChange);
   }
 
-  const offLoad = emitter.on('editor:load', () => schedule());
+  const offChange = emitter.on('editor:change', () => resume());
+  const offLoad = emitter.on('editor:load', () => resume());
   const offViewport = emitter.on('viewport:resize', () => {
     // viewport.js has already written --vvh/--vv-top for this frame.
     suppressUntil = 0;
@@ -234,6 +255,7 @@ export function attachTypewriter({ editor, scroller, store }) {
         vv.removeEventListener('resize', onViewportChange);
         vv.removeEventListener('scroll', onViewportChange);
       }
+      offChange();
       offLoad();
       offViewport();
       offConfig();

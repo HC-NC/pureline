@@ -41,6 +41,7 @@ function boot() {
   const bridge = installStorageBridge();
 
   const actions = {
+    new: () => {},
     open: () => {},
     save: () => {},
     theme: () => toggleTheme(),
@@ -63,6 +64,7 @@ function boot() {
   let session = null;
   if (editor) {
     session = attachDocumentSession({ editor, hud, bridge });
+    actions.new = () => session.new();
     actions.open = () => session.open();
     actions.save = () => session.save();
   }
@@ -75,6 +77,7 @@ function boot() {
     bridge,
     session,
     audio,
+    store,
   });
 
   if (session) session.restore();

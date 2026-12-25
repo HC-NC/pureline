@@ -1,10 +1,10 @@
 /**
- * hud.js — the ultra-minimal, hidden-by-default overlay:
- *   filename · subtle save dot/status · text triggers Open / Theme / Focus / Audio
+ * hud.js — the always-visible, subtle top overlay:
+ *   filename · subtle save dot/status · text triggers New / Open / Theme / Focus / Audio
  *
- * Reveal: hover the top edge zone with a mouse, or tap it on touch devices.
- * Auto-hides; stays while the pointer is over it or it holds keyboard focus.
- * Tapping/clicking outside hides it. Escape is handled by shortcuts.js.
+ * The HUD stays visible at low opacity and brightens on hover, keyboard focus,
+ * or touch; it dims again after inactivity or when tapping/clicking outside.
+ * Escape is handled by shortcuts.js.
  */
 
 import { emitter } from '../core/emitter.js';
@@ -67,7 +67,6 @@ export function attachHud({ actions = {} } = {}) {
     keyboardFocus = false;
     if (!isOpen()) return;
     hud.dataset.open = 'false';
-    hud.setAttribute('aria-hidden', 'true');
     const active = document.activeElement;
     if (active && hud.contains(active) && typeof active.blur === 'function') active.blur();
     emitter.emit('hud:close');
@@ -83,21 +82,26 @@ export function attachHud({ actions = {} } = {}) {
     show({ autoHide: true, delay: TAP_SHOW_MS });
   };
 
-  // --- keep open while pointer is inside / while keyboard focus is inside --
+  // --- keep bright while pointer is inside / while keyboard focus is inside -
   const onHudPointerEnter = (event) => {
     if (event.pointerType === 'touch') return;
     hovered = true;
     clearTimer();
+    show({ autoHide: false });
   };
   const onHudPointerLeave = (event) => {
     if (event.pointerType === 'touch') return;
     hovered = false;
     if (isOpen()) scheduleHide(HOVER_LEAVE_MS);
   };
+  const onHudPointerDown = (event) => {
+    if (event.pointerType === 'mouse') return;
+    show({ autoHide: true, delay: TAP_SHOW_MS });
+  };
   const onHudFocusIn = () => {
-    if (!isOpen() || !keyboardNav) return;
+    if (!keyboardNav) return;
     keyboardFocus = true;
-    clearTimer();
+    show({ autoHide: false });
   };
   const onHudFocusOut = (event) => {
     if (hud.contains(event.relatedTarget)) return;
@@ -146,6 +150,7 @@ export function attachHud({ actions = {} } = {}) {
   }
   hud.addEventListener('pointerenter', onHudPointerEnter);
   hud.addEventListener('pointerleave', onHudPointerLeave);
+  hud.addEventListener('pointerdown', onHudPointerDown);
   hud.addEventListener('focusin', onHudFocusIn);
   hud.addEventListener('focusout', onHudFocusOut);
   hud.addEventListener('click', onClick);
@@ -184,6 +189,7 @@ export function attachHud({ actions = {} } = {}) {
       }
       hud.removeEventListener('pointerenter', onHudPointerEnter);
       hud.removeEventListener('pointerleave', onHudPointerLeave);
+      hud.removeEventListener('pointerdown', onHudPointerDown);
       hud.removeEventListener('focusin', onHudFocusIn);
       hud.removeEventListener('focusout', onHudFocusOut);
       hud.removeEventListener('click', onClick);

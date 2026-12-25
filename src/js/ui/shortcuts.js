@@ -3,11 +3,13 @@
  *
  *   Mod+S          save now
  *   Mod+O          open file
+ *   Alt+N          new file
+ *   Mod+Shift+N    new file
  *   Mod+Shift+F    toggle focus mode
  *   Mod+Shift+T    toggle typewriter mode
  *   Mod+Shift+D    toggle light/dark theme
  *   Mod+Shift+M    toggle typing audio (mute)
- *   Escape         hide HUD
+ *   Escape         dim the HUD
  */
 
 import { toggleAudio, toggleFocus, toggleTypewriter } from './modes.js';
@@ -22,9 +24,15 @@ export function attachShortcuts({ actions = {}, hideHud } = {}) {
       return;
     }
 
+    const key = (event.key || '').toLowerCase();
+    if (event.altKey && !event.metaKey && !event.ctrlKey && key === 'n') {
+      event.preventDefault();
+      if (typeof actions.new === 'function') actions.new();
+      return;
+    }
+
     const mod = event.metaKey || event.ctrlKey;
     if (!mod || event.altKey) return;
-    const key = (event.key || '').toLowerCase();
 
     if (key === 's') {
       event.preventDefault();
@@ -39,6 +47,10 @@ export function attachShortcuts({ actions = {}, hideHud } = {}) {
     if (!event.shiftKey) return;
 
     switch (key) {
+      case 'n':
+        event.preventDefault();
+        if (typeof actions.new === 'function') actions.new();
+        break;
       case 'f':
         event.preventDefault();
         toggleFocus();

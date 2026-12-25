@@ -24,5 +24,9 @@ export function createMemoryAdapter() {
     async loadLastFile() {
       return last ? { name: last.name, content: last.content } : null;
     },
+
+    async detach() {
+      last = null;
+    },
   };
 }

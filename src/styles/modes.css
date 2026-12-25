@@ -1,4 +1,4 @@
-/* modes.css — focus mode dimming and the hidden-by-default HUD. */
+/* modes.css — focus mode dimming and the always-visible, subtle HUD. */
 
 /* Focus mode: dim every paragraph except the active one. */
 .focus-mode .editor > p {
@@ -51,25 +51,14 @@
   line-height: 1.4;
   -webkit-backdrop-filter: blur(14px) saturate(1.2);
   backdrop-filter: blur(14px) saturate(1.2);
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  transform: translateY(-0.5rem);
-  transition:
-    opacity var(--dur) var(--ease),
-    transform var(--dur) var(--ease),
-    visibility 0s linear var(--dur);
+  opacity: 0.35;
+  transition: opacity var(--dur) var(--ease);
 }
 
+.hud:hover,
+.hud:focus-within,
 .hud[data-open="true"] {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-  transform: none;
-  transition:
-    opacity var(--dur) var(--ease),
-    transform var(--dur) var(--ease),
-    visibility 0s;
+  opacity: 0.9;
 }
 
 .hud__doc {

@@ -7,6 +7,7 @@
  *     openFile(): Promise<{ name, content } | null>,          // null = cancelled
  *     saveFile(content, { name?, mode? }): Promise<{ name, savedAt } | null>,
  *     loadLastFile(): Promise<{ name, content } | null>,
+ *     detach?(): Promise<void>,                                // forget active file (New)
  *     onStatus?(callback): () => void                          // optional lifecycle events
  *   }
  *

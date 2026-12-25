@@ -8,6 +8,7 @@
  * Events (shared bus):
  *   'storage:saved'  { name, savedAt, auto }
  *   'storage:opened' { name, restored? }
+ *   'storage:new'    {}
  *   'storage:error'  { operation, code, message }
  */
 
@@ -34,6 +35,7 @@ export function attachDocumentSession({ editor, hud, bridge, autosaveDelay = AUT
   let name = null;
   let dirty = false;
   let revision = 0;
+  let epoch = 0;
   let lastSavedAt = 0;
   let timer = 0;
   let chain = Promise.resolve();
@@ -72,8 +74,9 @@ export function attachDocumentSession({ editor, hud, bridge, autosaveDelay = AUT
     scheduleAutosave();
   }
 
-  async function executeSave({ mode, auto }) {
+  async function executeSave({ mode, auto, epoch: jobEpoch }) {
     if (destroyed) return null;
+    if (jobEpoch !== epoch) return null;
     if (auto && !name) return null;
 
     clearTimer();
@@ -86,7 +89,7 @@ export function attachDocumentSession({ editor, hud, bridge, autosaveDelay = AUT
     try {
       result = await bridge.saveFile(content, { name: suggestedName, mode });
     } catch (err) {
-      if (destroyed) return null;
+      if (destroyed || jobEpoch !== epoch) return null;
       setState('error');
       emitter.emit('storage:error', {
         operation: 'save',
@@ -95,7 +98,7 @@ export function attachDocumentSession({ editor, hud, bridge, autosaveDelay = AUT
       });
       return null;
     }
-    if (destroyed) return null;
+    if (destroyed || jobEpoch !== epoch) return null;
 
     if (!result) {
       // Picker cancelled or save declined: report the truthful current state.
@@ -120,15 +123,23 @@ export function attachDocumentSession({ editor, hud, bridge, autosaveDelay = AUT
   }
 
   function runSave(options) {
-    const job = chain.then(() => executeSave(options), () => executeSave(options));
+    const jobEpoch = epoch;
+    const job = chain.then(
+      () => executeSave({ ...options, epoch: jobEpoch }),
+      () => executeSave({ ...options, epoch: jobEpoch })
+    );
     chain = job.then(() => {}, () => {});
     return job;
   }
 
-  /** Explicit save (Mod+S). Prompts for a location when the document has no file yet. */
+  /**
+   * Explicit save (Mod+S). Uses the Save As flow when the document has no file
+   * yet (including right after New) so the first save always prompts.
+   */
   function save({ mode = 'save' } = {}) {
     clearTimer();
-    return runSave({ mode: mode === 'saveAs' ? 'saveAs' : 'save', auto: false });
+    const resolvedMode = mode === 'saveAs' || !name ? 'saveAs' : 'save';
+    return runSave({ mode: resolvedMode, auto: false });
   }
 
   /** Writes pending changes now (autosave path; never prompts for a new document). */
@@ -142,9 +153,10 @@ export function attachDocumentSession({ editor, hud, bridge, autosaveDelay = AUT
   async function open() {
     if (destroyed) return null;
     clearTimer();
+    const startEpoch = epoch;
     if (dirty && name) await flush();
     await chain;
-    if (destroyed) return null;
+    if (destroyed || epoch !== startEpoch) return null;
     if (dirty && name) return null; // previous flushes failed — do not discard changes
     if (dirty && !name && typeof window.confirm === 'function') {
       if (!window.confirm('Discard unsaved changes?')) return null;
@@ -161,9 +173,10 @@ export function attachDocumentSession({ editor, hud, bridge, autosaveDelay = AUT
       });
       return null;
     }
-    if (destroyed || !result) return null;
+    if (destroyed || !result || epoch !== startEpoch) return null;
 
     clearTimer();
+    epoch += 1;
     revision += 1; // invalidate any earlier in-flight save expectation
     editor.setText(result.content == null ? '' : String(result.content));
     name = result.name || 'untitled.txt';
@@ -175,10 +188,40 @@ export function attachDocumentSession({ editor, hud, bridge, autosaveDelay = AUT
     return { name };
   }
 
+  /**
+   * Clears the editor to a fresh empty document and detaches the active file
+   * (handle/path/remembered name) so the next save prompts for a location.
+   */
+  function newDocument() {
+    if (destroyed) return Promise.resolve(null);
+    clearTimer();
+    epoch += 1;
+    revision += 1;
+    dirty = false;
+    name = null;
+    lastSavedAt = 0;
+    editor.setText('');
+    setFileName(null);
+    setState('new');
+
+    let detach = Promise.resolve();
+    if (bridge && typeof bridge.detach === 'function') {
+      try {
+        detach = Promise.resolve(bridge.detach()).catch(() => {});
+      } catch (err) {
+        detach = Promise.resolve();
+      }
+    }
+    editor.focus({ at: 'start' });
+    emitter.emit('storage:new', {});
+    return detach.then(() => ({ name: null, dirty: false }));
+  }
+
   /** Loads the last file on boot. Never overwrites edits begun while loading. */
   async function restore() {
     if (destroyed) return null;
     setState('new');
+    const startEpoch = epoch;
     let result = null;
     try {
       result = await bridge.loadLastFile();
@@ -186,10 +229,11 @@ export function attachDocumentSession({ editor, hud, bridge, autosaveDelay = AUT
       result = null;
     }
     if (destroyed) return null;
-    if (!result || revision !== 0) {
+    if (!result || revision !== 0 || epoch !== startEpoch) {
       setState(idleState());
       return null;
     }
+    epoch += 1;
     editor.setText(result.content == null ? '' : String(result.content));
     name = result.name || 'untitled.txt';
     dirty = false;
@@ -216,6 +260,7 @@ export function attachDocumentSession({ editor, hud, bridge, autosaveDelay = AUT
     saveAs: () => save({ mode: 'saveAs' }),
     flush,
     open,
+    new: newDocument,
     restore,
     getState: () => ({ name, dirty }),
     destroy() {

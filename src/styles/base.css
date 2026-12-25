@@ -59,7 +59,8 @@ button {
 
 .scroller {
   flex: 1 1 auto;
-  height: 100%;
+  height: var(--vvh);
+  padding-block: 48vh 52vh;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -72,13 +73,12 @@ button {
 }
 
 .editor {
-  min-height: 100%;
   max-width: calc(var(--column-width) + 2 * var(--pad-x));
   margin: 0 auto;
   padding:
-    calc(var(--safe-top) + 4.5rem)
+    0
     max(var(--pad-x), var(--safe-right))
-    max(50vh, var(--safe-bottom))
+    0
     max(var(--pad-x), var(--safe-left));
   color: var(--ink);
   font-family: var(--font-serif);
@@ -99,17 +99,13 @@ button {
   min-height: calc(var(--line-height) * 1em);
   margin: 0;
   padding: 0;
-}
-
-/* Book style: paragraphs flow with no gap (--p-gap: 0) and every paragraph
-   except the document's very first one gets a first-line indent. */
-.editor > p + p {
-  margin-top: var(--p-gap);
   text-indent: var(--p-indent);
 }
 
-.editor > p:first-child {
-  text-indent: 0;
+/* Paragraphs are separated by --p-gap; every paragraph, including the first,
+   gets a first-line indent of --p-indent. */
+.editor > p + p {
+  margin-top: var(--p-gap);
 }
 
 .editor ::selection {

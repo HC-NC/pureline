@@ -2,7 +2,7 @@
  * scriptable-adapter.js — page side of the Scriptable WebView bridge.
  *
  * Requests travel to the native launcher as navigations to a custom scheme
- * (pureline://action?type=open|save|saveAs|ready). The launcher cancels those
+ * (pureline://action?type=open|save|saveAs|ready|new). The launcher cancels those
  * navigations in WebView.shouldAllowRequest and answers through:
  *
  *   window.__pureline.pushBegin(name, length)   start a document push
@@ -160,6 +160,11 @@ export function createScriptableAdapter() {
 
     loadLastFile() {
       return startRequest('load', 'ready');
+    },
+
+    detach() {
+      signal('new');
+      return Promise.resolve(true);
     },
   };
 }
