@@ -1,0 +1,113 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createTauriAdapter } from '../adapters/tauri.js';
+
+function fakeHost() {
+  const files = new Map();
+  const key = (path, options) => `${options && options.baseDir ? options.baseDir : ''}:${path}`;
+  let pickerResult = null;
+  let saveResult;
+  const calls = [];
+  async function invoke(cmd, args, options) {
+    calls.push(cmd);
+    if (cmd === 'plugin:dialog|open') return pickerResult;
+    if (cmd === 'plugin:dialog|save') {
+      return saveResult === undefined ? `/picked/${args.options.defaultPath}` : saveResult;
+    }
+    if (cmd === 'plugin:fs|read_text_file') {
+      const k = key(args.path, args.options);
+      if (!files.has(k)) throw new Error(`ENOENT: ${args.path}`);
+      return files.get(k);
+    }
+    if (cmd === 'plugin:fs|write_text_file') {
+      const headers = options.headers;
+      const path = decodeURIComponent(headers.path);
+      const opts = JSON.parse(decodeURIComponent(headers.options));
+      files.set(key(path, opts), args);
+      return null;
+    }
+    if (cmd === 'plugin:fs|exists') return files.has(key(args.path, args.options));
+    if (cmd === 'plugin:fs|remove') {
+      files.delete(key(args.path, args.options));
+      return null;
+    }
+    throw new Error(`unexpected command ${cmd}`);
+  }
+  return {
+    invoke,
+    files,
+    calls,
+    setPicker: (value) => { pickerResult = value; },
+    setSavePicker: (value) => { saveResult = value; },
+  };
+}
+
+test('open, save in place and saveAs keep the state and recents in sync', async () => {
+  const host = fakeHost();
+  host.files.set(':AppData:pureline-state.json', JSON.stringify({ lastFile: null, recent: [] }));
+  host.files.set(':/docs/note.txt', 'hello');
+  host.setPicker('/docs/note.txt');
+
+  const bridge = createTauriAdapter({ invoke: host.invoke });
+  assert.equal(bridge.kind, 'tauri');
+
+  const opened = await bridge.openFile();
+  assert.deepEqual(opened, { name: 'note.txt', content: 'hello' });
+
+  const saved = await bridge.saveFile('hello again');
+  assert.equal(saved.name, 'note.txt');
+  assert.equal(host.files.get(':/docs/note.txt'), 'hello again');
+
+  const savedAs = await bridge.saveFile('copy', { name: 'copy.txt', mode: 'saveAs' });
+  assert.equal(savedAs.name, 'copy.txt');
+  assert.equal(host.files.get(':/picked/copy.txt'), 'copy');
+
+  const recent = await bridge.listRecent();
+  assert.deepEqual(recent.map((entry) => entry.name), ['copy.txt', 'note.txt']);
+  assert.ok(recent.every((entry) => entry.unavailable === false));
+  assert.equal(recent[0].id, '/picked/copy.txt');
+
+  const last = await bridge.loadLastFile();
+  assert.deepEqual(last, { name: 'copy.txt', content: 'copy' });
+});
+
+test('cancelled pickers resolve to null and missing recents report unavailable', async () => {
+  const host = fakeHost();
+  host.setPicker(null);
+  host.setSavePicker(null);
+  const bridge = createTauriAdapter({ invoke: host.invoke });
+
+  assert.equal(await bridge.openFile(), null);
+  assert.equal(await bridge.saveFile('x', { mode: 'saveAs' }), null);
+  host.setSavePicker(undefined);
+  assert.equal(await bridge.loadLastFile(), null);
+
+  host.files.set(':/gone.txt', 'x');
+  host.setPicker('/gone.txt');
+  await bridge.openFile();
+  host.files.delete(':/gone.txt');
+  const list = await bridge.listRecent();
+  assert.equal(list[0].unavailable, true);
+  const result = await bridge.openRecent('/gone.txt');
+  assert.equal(result.error, 'unavailable');
+  await bridge.removeRecent('/gone.txt');
+  assert.deepEqual(await bridge.listRecent(), []);
+});
+
+test('draft round-trips through app-data and detach forgets the last file', async () => {
+  const host = fakeHost();
+  const bridge = createTauriAdapter({ invoke: host.invoke });
+
+  await bridge.writeDraft({ name: 'note.txt', content: 'unsaved words', updatedAt: 123 });
+  const draft = await bridge.readDraft();
+  assert.deepEqual(draft, { name: 'note.txt', content: 'unsaved words', updatedAt: 123 });
+
+  await bridge.clearDraft();
+  assert.equal(await bridge.readDraft(), null);
+
+  host.files.set(':/docs/note.txt', 'hello');
+  host.setPicker('/docs/note.txt');
+  await bridge.openFile();
+  await bridge.detach();
+  assert.equal(await bridge.loadLastFile(), null);
+});
