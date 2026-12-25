@@ -10,7 +10,7 @@
  */
 
 import { emitter } from '../core/emitter.js';
-import { getParagraphs } from './paragraphs.js';
+import { ACTIVE_ATTRIBUTE, getParagraphs } from './paragraphs.js';
 import { getCaretInfo, ownerParagraph } from './caret.js';
 
 export function attachFocus(article) {
@@ -19,9 +19,9 @@ export function attachFocus(article) {
 
   function mark(p) {
     if (p === active) return;
-    if (active) active.classList.remove('is-active');
+    if (active) active.removeAttribute(ACTIVE_ATTRIBUTE);
     active = p && p.parentElement === article && p.tagName === 'P' ? p : null;
-    if (active) active.classList.add('is-active');
+    if (active) active.setAttribute(ACTIVE_ATTRIBUTE, 'true');
   }
 
   /** Deterministically resolves the paragraph that should be active. */
@@ -71,7 +71,7 @@ export function attachFocus(article) {
     article.removeEventListener('focusin', schedule);
     article.removeEventListener('input', schedule);
     for (const off of offs) off();
-    if (active) active.classList.remove('is-active');
+    if (active) active.removeAttribute(ACTIVE_ATTRIBUTE);
     active = null;
   };
 }

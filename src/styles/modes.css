@@ -6,7 +6,7 @@
   transition: opacity var(--dur) var(--ease);
 }
 
-.focus-mode .editor > p.is-active {
+.focus-mode .editor > p[data-active="true"] {
   opacity: 1;
 }
 

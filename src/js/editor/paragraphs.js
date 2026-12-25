@@ -10,6 +10,17 @@
 const TEXT_NODE = 3;
 const ELEMENT_NODE = 1;
 
+/** UI-only marker for the active focus paragraph. */
+export const ACTIVE_ATTRIBUTE = 'data-active';
+
+/**
+ * Attributes that may live on a paragraph without being considered DOM drift.
+ * The editor model is plain text; only the focus-mode marker is permitted.
+ */
+export function isAllowedParagraphAttribute(name) {
+  return name === ACTIVE_ATTRIBUTE;
+}
+
 /** Extracts a paragraph's logical text: NBSP -> space, placeholder <br> ignored. */
 export function paragraphText(p) {
   let out = '';
@@ -65,7 +76,9 @@ export function sanitizeParagraph(p) {
   } else if (!(only && only.nodeType === TEXT_NODE && only.data === text)) {
     p.textContent = text;
   }
-  while (p.attributes.length > 0) p.removeAttribute(p.attributes[0].name);
+  for (const attr of Array.from(p.attributes)) {
+    if (!isAllowedParagraphAttribute(attr.name)) p.removeAttribute(attr.name);
+  }
   return p;
 }
 

@@ -6,7 +6,7 @@
  * rich-formatting commands, and post-input invariant repair.
  */
 
-import { createParagraph, getParagraphs, normalizeEditor, paragraphText, setParagraphText } from './paragraphs.js';
+import { createParagraph, getParagraphs, isAllowedParagraphAttribute, normalizeEditor, paragraphText, setParagraphText } from './paragraphs.js';
 import { getCaretInfo, getSelectionInfo, restoreCaret, saveCaret, setCaret } from './caret.js';
 import { insertPlainText } from './text-edit.js';
 import { sanitizePlainText } from './paste.js';
@@ -42,7 +42,9 @@ export function needsRepair(editor) {
     }
   }
   for (const p of editor.children) {
-    if (p.attributes.length > 0) return true;
+    for (const attr of Array.from(p.attributes)) {
+      if (!isAllowedParagraphAttribute(attr.name)) return true;
+    }
   }
   return false;
 }
