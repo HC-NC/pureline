@@ -107,5 +107,6 @@ npx @tauri-apps/cli build   # native desktop bundles (requires Rust + Tauri v2)
 The build bundles source modules with the tiny zero-dependency bundler in
 `scripts/bundle.js`; `src/package.json` only marks source `.js` files as ES
 modules for the Node test runner. Releases are built by
-`.github/workflows/release.yml` on `v*` tags (and manual dispatch); pushes to
-`main` deploy the PWA via `.github/workflows/pages.yml`.
+`.github/workflows/release.yml` on `v*` tags (and manual dispatch); the PWA
+deploys to GitHub Pages when a `v*` release tag is pushed via
+`.github/workflows/pages.yml`.
