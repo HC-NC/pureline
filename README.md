@@ -15,12 +15,16 @@ The app works offline after the first load; use the browser's "Install app" /
 ### iOS — Scriptable
 
 1. Install [Scriptable](https://scriptable.app) from the App Store.
-2. Copy `dist/Pureline.scriptable.js` (from the latest release or `npm run build`)
-   into Scriptable: Scripts → `+` → paste, or open the file in the Files app.
+2. Download `Pureline.scriptable.js` from the latest
+   [GitHub Release](https://github.com/HC-NC/pureline/releases/latest) and copy
+   it into Scriptable: Scripts → `+` → paste, or open the file in the Files app.
 3. Run the script once; it opens the full editor in a WebView.
 4. The header (`icon-color: brown; icon-glyph: pen-nib`) sets the script's icon
    inside Scriptable. For a Home Screen icon, create a Shortcuts shortcut with
-   "Run Script" → Pureline and add it to the Home Screen.
+   "Run Script" → Pureline and add it to the Home Screen. Tip: turn off
+   Shortcuts' "Show When Run" option so no banner appears when launching.
+5. Updates: open the Files drawer and tap "Check for updates" to install the
+   latest release from GitHub without leaving the app.
 
 ### Desktop — Windows, macOS, Linux
 
