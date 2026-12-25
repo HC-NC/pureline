@@ -28,6 +28,14 @@
   <link rel="stylesheet" href="styles/drawers.css">
   <link rel="stylesheet" href="styles/dialog.css">
   <link rel="stylesheet" href="styles/boot.css">
+  <script>
+    /* Offline PWA: cache-first service worker on http(s) only (not Scriptable/Tauri). */
+    if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol) && !window.__TAURI_INTERNALS__) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('sw.js').catch(function () {});
+      });
+    }
+  </script>
 </head>
 <body>
   <div class="hotzone hotzone--left" id="hotzone-left" aria-hidden="true"></div>
