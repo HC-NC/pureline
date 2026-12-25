@@ -7,18 +7,14 @@
   left: 0;
   z-index: 30;
   display: flex;
+  align-items: flex-start;
   justify-content: center;
+  height: calc(var(--statusbar-h) - var(--safe-bottom));
   padding:
     8px
     max(0.75rem, var(--safe-right))
     4px
     max(0.75rem, var(--safe-left));
-  background: linear-gradient(
-    to top,
-    var(--bg) 0%,
-    var(--bg) 60%,
-    transparent 100%
-  );
   pointer-events: none;
   color: var(--ink-faint);
   font-family: var(--font-ui);
@@ -30,11 +26,32 @@
   transition: opacity var(--dur) var(--ease);
 }
 
+.statusbar::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: linear-gradient(to top, var(--bg) 0%, transparent 100%);
+  background: linear-gradient(
+    to top,
+    var(--bg) 0%,
+    color-mix(in srgb, var(--bg) 82%, transparent) 55%,
+    transparent 100%
+  );
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  -webkit-mask-image: linear-gradient(to top, #000 0%, #000 50%, transparent 100%);
+  mask-image: linear-gradient(to top, #000 0%, #000 50%, transparent 100%);
+  pointer-events: none;
+}
+
 .statusbar[data-visible="false"] {
   display: none;
 }
 
 .statusbar__text {
+  position: relative;
+  z-index: 1;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
