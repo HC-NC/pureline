@@ -10,6 +10,9 @@ import { createParagraph, getParagraphs, normalizeEditor, paragraphText, setPara
 import { getCaretInfo, getSelectionInfo, restoreCaret, saveCaret, setCaret } from './caret.js';
 import { insertPlainText } from './text-edit.js';
 import { sanitizePlainText } from './paste.js';
+import { applyTypographicInsert } from './typography.js';
+import { listContinuation } from './lists.js';
+import { store } from '../core/store.js';
 
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'AltGraph']);
 
@@ -73,6 +76,34 @@ function splitAtCaret(editor) {
   return true;
 }
 
+/** Enter with optional list continuation / list exit, then normal splitting. */
+function handleEnter(editor) {
+  const selection = getSelectionInfo(editor);
+  if (store.get('smartTypography') && selection && selection.collapsed) {
+    const p = selection.start.paragraph;
+    const text = paragraphText(p);
+    const continuation = listContinuation(text);
+    if (continuation) {
+      if (continuation.isMarkerOnly) {
+        setParagraphText(p, '');
+        const next = createParagraph('');
+        p.after(next);
+        setCaret(editor, next, 0);
+        return true;
+      }
+      const offset = selection.start.charOffset;
+      if (offset >= continuation.prefix.length) {
+        setParagraphText(p, text.slice(0, offset));
+        const next = createParagraph(continuation.prefix + text.slice(offset));
+        p.after(next);
+        setCaret(editor, next, continuation.prefix.length);
+        return true;
+      }
+    }
+  }
+  return splitAtCaret(editor);
+}
+
 /** Backspace at paragraph start: merge this paragraph into the previous one. */
 function mergeBackward(editor, info) {
   const paragraphs = getParagraphs(editor);
@@ -114,7 +145,7 @@ export function attachInputRules(editor, { onChange }) {
     if (event.key === 'Enter') {
       if (command) return;
       event.preventDefault();
-      if (splitAtCaret(editor)) onChange({ source: 'enter' });
+      if (handleEnter(editor)) onChange({ source: 'enter' });
       return;
     }
 
@@ -148,7 +179,28 @@ export function attachInputRules(editor, { onChange }) {
 
     if (type === 'insertParagraph' || type === 'insertLineBreak') {
       event.preventDefault();
-      if (splitAtCaret(editor)) onChange({ source: 'enter' });
+      if (handleEnter(editor)) onChange({ source: 'enter' });
+      return;
+    }
+
+    if (type === 'insertText' && typeof event.data === 'string' && event.data.length === 1) {
+      if (!store.get('smartTypography')) return;
+      const selection = getSelectionInfo(editor);
+      if (!selection || selection.start.paragraph !== selection.end.paragraph) return;
+      const paragraph = selection.start.paragraph;
+      const result = applyTypographicInsert({
+        paragraphText: paragraphText(paragraph),
+        start: selection.start.charOffset,
+        end: selection.end.charOffset,
+        data: event.data,
+        smart: true,
+      });
+      if (result) {
+        event.preventDefault();
+        setParagraphText(paragraph, result.text);
+        setCaret(editor, paragraph, result.caretOffset);
+        onChange({ source: 'smart-typography' });
+      }
       return;
     }
 
