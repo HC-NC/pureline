@@ -41,6 +41,10 @@ async function main() {
   fs.writeFileSync(path.join(dist, 'pureline.html'), html, 'utf8');
   console.log('wrote dist/pureline.html');
 
+  // Tauri (and GitHub Pages) load dist/index.html.
+  fs.writeFileSync(path.join(dist, 'index.html'), html, 'utf8');
+  console.log('wrote dist/index.html');
+
   if (launcher) {
     fs.writeFileSync(path.join(dist, 'Pureline.scriptable.js'), launcher, 'utf8');
     console.log('wrote dist/Pureline.scriptable.js');
