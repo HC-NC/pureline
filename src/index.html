@@ -11,6 +11,11 @@
     /* First-paint theme guard: resolve the persisted theme before CSS renders. */
     (function () {
       try {
+        if (window.__purelineHost === 'scriptable') {
+          document.documentElement.setAttribute('data-platform', 'scriptable');
+        }
+      } catch (err) { /* keep the default platform */ }
+      try {
         var saved = JSON.parse(localStorage.getItem('pureline.config.v1') || 'null');
         var theme = saved && saved.theme;
         if (theme !== 'light' && theme !== 'dark') {

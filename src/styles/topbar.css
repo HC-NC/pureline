@@ -2,7 +2,7 @@
 
 .topbar {
   position: fixed;
-  top: 0;
+  top: var(--vv-top, 0px);
   right: 0;
   left: 0;
   z-index: 40;
@@ -12,7 +12,7 @@
   gap: 0.5rem;
   height: var(--topbar-h);
   padding:
-    var(--safe-top)
+    calc(var(--safe-top) + var(--scriptable-top-inset, 0px))
     max(0.75rem, var(--safe-right))
     0
     max(0.75rem, var(--safe-left));

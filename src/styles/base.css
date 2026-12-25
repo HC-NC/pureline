@@ -8,9 +8,22 @@
 
 html,
 body {
+  /* Lock the outer document: iOS WKWebView must never scroll or bounce the
+     page behind the app frame when the keyboard opens. */
+  position: fixed;
+  inset: 0;
+  width: 100%;
   height: 100%;
   margin: 0;
   padding: 0;
+  overflow: hidden;
+}
+
+/* Scriptable presents the WebView under its native close/share controls;
+   reserve room so the top bar sits below them. */
+html[data-platform="scriptable"] {
+  --scriptable-top-inset: 52px;
+  --topbar-h: calc(var(--safe-top) + var(--scriptable-top-inset) + 46px);
 }
 
 html {

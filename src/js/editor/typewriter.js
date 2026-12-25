@@ -130,6 +130,8 @@ export function attachTypewriter({ editor, scroller, store }) {
   let suppressed = false;
   let programmaticTop = null;
   let lastCaretKey = null;
+  let tapPending = false;
+  let tapTimer = 0;
 
   function cancelFrame() {
     if (raf) {
@@ -236,8 +238,24 @@ export function attachTypewriter({ editor, scroller, store }) {
     if (RESUME_KEYS.has(key) || (typeof key === 'string' && key.length === 1)) resume();
   };
 
+  const onPointerDown = (event) => {
+    if (!editor.contains(event.target)) return;
+    tapPending = true;
+    if (tapTimer) window.clearTimeout(tapTimer);
+    tapTimer = 0;
+  };
+
+  // iOS WKWebView places the tap caret just after pointerup. Do not re-centre
+  // (or fight the native selection) while the tap is settling; wait a beat,
+  // then smoothly centre the caret the system chose.
   const onPointerUp = (event) => {
-    if (editor.contains(event.target)) resume();
+    if (!editor.contains(event.target)) return;
+    if (tapTimer) window.clearTimeout(tapTimer);
+    tapTimer = window.setTimeout(() => {
+      tapTimer = 0;
+      tapPending = false;
+      if (editor.contains(event.target)) resume();
+    }, 80);
   };
 
   const onSelectionChange = () => {
@@ -246,6 +264,7 @@ export function attachTypewriter({ editor, scroller, store }) {
     const key = `${info.paragraphIndex}:${info.charOffset}`;
     if (key === lastCaretKey) return;
     lastCaretKey = key;
+    if (tapPending) return; // let the native tap selection land first
     resume();
   };
 
@@ -269,6 +288,7 @@ export function attachTypewriter({ editor, scroller, store }) {
 
   editor.addEventListener('input', onEditorInput);
   editor.addEventListener('keydown', onKeyDown);
+  editor.addEventListener('pointerdown', onPointerDown);
   editor.addEventListener('pointerup', onPointerUp);
   document.addEventListener('selectionchange', onSelectionChange);
   scroller.addEventListener('scroll', onScroll, { passive: true });
@@ -318,8 +338,14 @@ export function attachTypewriter({ editor, scroller, store }) {
     computeTarget: targetScrollTop,
     destroy() {
       cancelFrame();
+      if (tapTimer) {
+        window.clearTimeout(tapTimer);
+        tapTimer = 0;
+      }
+      tapPending = false;
       editor.removeEventListener('input', onEditorInput);
       editor.removeEventListener('keydown', onKeyDown);
+      editor.removeEventListener('pointerdown', onPointerDown);
       editor.removeEventListener('pointerup', onPointerUp);
       document.removeEventListener('selectionchange', onSelectionChange);
       scroller.removeEventListener('scroll', onScroll);
