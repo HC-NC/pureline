@@ -27,13 +27,7 @@ function makeHeader() {
   const title = document.createElement('h2');
   title.className = 'drawer__title';
   title.textContent = 'Settings';
-  const close = document.createElement('button');
-  close.type = 'button';
-  close.className = 'drawer__close';
-  close.dataset.drawerClose = '';
-  close.setAttribute('aria-label', 'Close settings');
-  close.textContent = '\u00d7';
-  header.append(title, close);
+  header.append(title);
   return header;
 }
 

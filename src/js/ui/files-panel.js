@@ -32,11 +32,7 @@ function formatRelativeTime(timestamp) {
 function makeHeader() {
   const header = el('div', 'drawer__header');
   const title = el('h2', 'drawer__title', 'Files');
-  const close = el('button', 'drawer__close', '\u00d7');
-  close.type = 'button';
-  close.dataset.drawerClose = '';
-  close.setAttribute('aria-label', 'Close files');
-  header.append(title, close);
+  header.append(title);
   return header;
 }
 
