@@ -1,3 +1,4 @@
+// icon-color: brown; icon-glyph: pen-nib;
 /**
  * Pureline for Scriptable — self-contained launcher + native storage bridge.
  *
