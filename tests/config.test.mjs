@@ -20,26 +20,30 @@ test('missing or invalid input resolves to a complete default config', () => {
 });
 
 test('numeric ranges are clamped on both ends', () => {
-  const low = sanitizeConfig({ fontSize: 1, lineHeight: 0, sideMargin: -5, topPadding: 0, dim: 0 });
+  const low = sanitizeConfig({ fontSize: 1, lineHeight: 0, sideMargin: -5, dim: 0 });
   assert.equal(low.fontSize, 12);
   assert.equal(low.lineHeight, 1.0);
   assert.equal(low.sideMargin, 0);
-  assert.equal(low.topPadding, 12);
   assert.equal(low.dim, 0.1);
 
-  const high = sanitizeConfig({ fontSize: 100, lineHeight: 9, sideMargin: 99, topPadding: 999, dim: 5 });
+  const high = sanitizeConfig({ fontSize: 100, lineHeight: 9, sideMargin: 99, dim: 5 });
   assert.equal(high.fontSize, 36);
   assert.equal(high.lineHeight, 2.5);
   assert.equal(high.sideMargin, 25);
-  assert.equal(high.topPadding, 120);
   assert.equal(high.dim, 0.9);
 });
 
 test('statusBar defaults to true and only accepts booleans', () => {
   assert.equal(DEFAULT_CONFIG.statusBar, true);
-  assert.equal(DEFAULT_CONFIG.topPadding, 24);
+  assert.equal('topPadding' in DEFAULT_CONFIG, false);
   assert.equal(sanitizeConfig({ statusBar: false }).statusBar, false);
   assert.equal(sanitizeConfig({ statusBar: 'yes' }).statusBar, true);
+});
+
+test('legacy topPadding is dropped from persisted config', () => {
+  const config = sanitizeConfig({ topPadding: 40, lineHeight: 1.7 });
+  assert.equal('topPadding' in config, false);
+  assert.equal(config.lineHeight, 1.7);
 });
 
 test('valid values are preserved and legacy columnWidth is dropped', () => {

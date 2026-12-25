@@ -67,14 +67,6 @@ export function attachSettingsPanel({ container }) {
     unit: 'vw',
     onChange: (value) => store.set({ sideMargin: value }),
   });
-  const paddingRow = numberRow({
-    label: 'Top padding',
-    min: 12,
-    max: 120,
-    step: 4,
-    unit: 'px',
-    onChange: (value) => store.set({ topPadding: value }),
-  });
   const indentRow = numberRow({
     label: 'Paragraph indent',
     min: 0,
@@ -171,7 +163,7 @@ export function attachSettingsPanel({ container }) {
 
   addGroup('Typography', [fontRow, sizeRow, lineHeightRow], true);
   addGroup('Paragraphs & Spacing', [indentRow, gapRow]);
-  addGroup('Page Margins', [marginRow, paddingRow]);
+  addGroup('Page Margins', [marginRow]);
   addGroup('Modes & Appearance', [themeRow, typewriterRow, focusRow, dimRow]);
   addGroup('Behavior & Audio', [spellcheckRow, smartRow, autosaveRow, audioRow, statusRow]);
 
@@ -180,7 +172,6 @@ export function attachSettingsPanel({ container }) {
     sizeRow.set(config.fontSize);
     lineHeightRow.set(config.lineHeight);
     marginRow.set(config.sideMargin);
-    paddingRow.set(config.topPadding);
     indentRow.set(parseEm(config.pIndent, 1.5));
     gapRow.set(parseEm(config.pGap, 0.25));
     spellcheckRow.set(Boolean(config.spellcheck));

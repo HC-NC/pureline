@@ -11,7 +11,6 @@
  *   fontSize        number, px
  *   lineHeight      number, 1.0..2.5
  *   sideMargin      number, 0..25 vw
- *   topPadding      number, 12..120 px (normal-mode top offset)
  *   dim             number, 0.1..0.9 (opacity of inactive paragraphs in focus mode)
  *   focusUnit       'paragraph' | 'sentence' | 'off'  (sentence reserved; v1 implements paragraph)
  *   typewriter      boolean
@@ -35,7 +34,6 @@ export const DEFAULT_CONFIG = Object.freeze({
   fontSize: 19,
   lineHeight: 1.62,
   sideMargin: 6,
-  topPadding: 24,
   dim: 0.28,
   focusUnit: 'off',
   typewriter: false,
@@ -55,7 +53,6 @@ const RANGES = {
   fontSize: [12, 36],
   lineHeight: [1.0, 2.5],
   sideMargin: [0, 25],
-  topPadding: [12, 120],
   dim: [0.1, 0.9],
 };
 
@@ -153,7 +150,6 @@ export function applyConfig(next = config) {
   root.style.setProperty('--font-size', `${next.fontSize}px`);
   root.style.setProperty('--line-height', String(next.lineHeight));
   root.style.setProperty('--side-margin', `${next.sideMargin}vw`);
-  root.style.setProperty('--top-margin', `${next.topPadding}px`);
   root.style.setProperty('--dim', String(next.dim));
   const editor = document.getElementById('editor');
   if (editor) {
