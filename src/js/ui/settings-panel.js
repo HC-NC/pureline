@@ -21,23 +21,12 @@ function resolvedTheme() {
   return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
 }
 
-function makeHeader() {
-  const header = document.createElement('div');
-  header.className = 'drawer__header';
-  const title = document.createElement('h2');
-  title.className = 'drawer__title';
-  title.textContent = 'Settings';
-  header.append(title);
-  return header;
-}
-
 export function attachSettingsPanel({ container }) {
   if (!container) return null;
   container.textContent = '';
-  const header = makeHeader();
   const body = document.createElement('div');
   body.className = 'drawer__body';
-  container.append(header, body);
+  container.append(body);
 
   const fontRow = selectRow({
     label: 'Font family',

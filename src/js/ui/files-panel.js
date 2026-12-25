@@ -29,19 +29,11 @@ function formatRelativeTime(timestamp) {
   }
 }
 
-function makeHeader() {
-  const header = el('div', 'drawer__header');
-  const title = el('h2', 'drawer__title', 'Files');
-  header.append(title);
-  return header;
-}
-
 export function attachFilesPanel({ container, actions = {}, close, recent = null }) {
   if (!container) return null;
   container.textContent = '';
-  const header = makeHeader();
   const body = el('div', 'drawer__body');
-  container.append(header, body);
+  container.append(body);
 
   const actionsEl = el('div', 'files-actions');
   const actionDefs = [
