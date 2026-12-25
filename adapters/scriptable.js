@@ -608,24 +608,39 @@
     pageHtml = HOST_MARKER + pageHtml;
   }
 
-  wv = new WebView();
-  wv.shouldAllowRequest = function (request) {
-    var url = request && request.url ? String(request.url) : '';
-    if (url.indexOf('pureline://') !== 0) return true;
-    var type = actionType(url);
-    if (
-      type === 'open' || type === 'save' || type === 'saveAs' || type === 'ready' || type === 'new'
-      || type === 'recent-list' || type === 'recent-open' || type === 'recent-remove'
-      || type === 'draft-save' || type === 'draft-read' || type === 'draft-clear'
-    ) {
-      if (loaded) runAction(type, url);
-      else queue.push({ type: type, url: url });
-    }
-    return false;
-  };
+  try {
+    wv = new WebView();
+    wv.shouldAllowRequest = function (request) {
+      var url = request && request.url ? String(request.url) : '';
+      if (url.indexOf('pureline://') !== 0) return true;
+      var type = actionType(url);
+      if (
+        type === 'open' || type === 'save' || type === 'saveAs' || type === 'ready' || type === 'new'
+        || type === 'recent-list' || type === 'recent-open' || type === 'recent-remove'
+        || type === 'draft-save' || type === 'draft-read' || type === 'draft-clear'
+      ) {
+        if (loaded) runAction(type, url);
+        else queue.push({ type: type, url: url });
+      }
+      return false;
+    };
 
-  await wv.loadHTML(pageHtml);
-  var presented = wv.present(true);
-  flushQueue();
-  await presented;
+    // Start loading but never await it before presenting: a stalled WKWebView
+    // cold start must not leave the user staring at a black screen.
+    var loadPromise = wv.loadHTML(pageHtml);
+    if (loadPromise && typeof loadPromise.catch === 'function') {
+      loadPromise.catch(function () { /* the page bridge reports its own errors */ });
+    }
+    var presented = wv.present(true);
+    flushQueue();
+    await presented;
+  } catch (err) {
+    // Presentation failures are reported by Scriptable; the runtime must still
+    // be completed so the next launch starts cleanly.
+  } finally {
+    wv = null;
+    queue.length = 0;
+    loaded = false;
+    Script.complete();
+  }
 })();

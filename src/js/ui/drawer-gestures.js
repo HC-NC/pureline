@@ -4,21 +4,33 @@
  *
  * Desktop: hovering the extreme edge for a short dwell reveals the drawer
  * without stealing focus; moving away closes it, clicking inside keeps it.
- * Touch: dragging from the screen edge follows the finger; releasing past a
- * threshold (or with enough velocity) opens or closes the drawer.
+ * Touch: a horizontal swipe anywhere on the screen opens the drawer matching
+ * its direction (right -> Files, left -> Settings); releasing past a threshold
+ * (or with enough velocity) commits it. Closing drags work anywhere on the
+ * open panel. Vertical drags and text-selection drags are ignored.
  */
 
 import { emitter } from '../core/emitter.js';
 
-const EDGE_PX = 20;
 const PEEK_DELAY = 250;
 const PEEK_LEAVE = 300;
 const TOUCH_SLOP = 8;
+const SWIPE_START = 24;
+const SWIPE_RATIO = 1.8;
 const OPEN_FRACTION = 0.3;
 const FLICK_VELOCITY = 0.4;
 
 function now() {
   return window.performance && performance.now ? performance.now() : Date.now();
+}
+
+function selectionInEditor() {
+  const sel = window.getSelection();
+  if (!sel || sel.isCollapsed || sel.rangeCount === 0 || !sel.anchorNode) return false;
+  const article = document.getElementById('editor');
+  if (!article) return false;
+  const node = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+  return Boolean(node && article.contains(node));
 }
 
 export function attachDrawerGestures({ drawer, zones = {}, panels = {} }) {
@@ -143,8 +155,9 @@ export function attachDrawerGestures({ drawer, zones = {}, panels = {} }) {
 
   function startGesture(event, side, fromOpen) {
     if (gesture || modalOpen()) return;
-    const panel = panels[side];
+    const panel = side ? panels[side] : null;
     const width = panel ? panel.getBoundingClientRect().width : Math.min(320, window.innerWidth * 0.86);
+    const target = event.target;
     gesture = {
       side,
       fromOpen,
@@ -155,30 +168,63 @@ export function attachDrawerGestures({ drawer, zones = {}, panels = {} }) {
       width: width || 1,
       mode: 'pending',
       progress: fromOpen ? 1 : 0,
+      fromEditor: Boolean(target && target.closest && target.closest('#editor')),
     };
     window.addEventListener('pointermove', onPointerMove, { passive: false });
     window.addEventListener('pointerup', onPointerUp);
     window.addEventListener('pointercancel', onPointerCancel);
   }
 
+  function resolveSide(dx) {
+    return dx > 0 ? 'files' : 'settings';
+  }
+
+  function assignSide(side) {
+    gesture.side = side;
+    const panel = panels[side];
+    const width = panel ? panel.getBoundingClientRect().width : Math.min(320, window.innerWidth * 0.86);
+    gesture.width = width || 1;
+  }
+
   function onPointerMove(event) {
     if (!gesture || event.pointerId !== gesture.pointerId) return;
     const dx = event.clientX - gesture.startX;
     const dy = event.clientY - gesture.startY;
+    const ax = Math.abs(dx);
+    const ay = Math.abs(dy);
 
     if (gesture.mode === 'pending') {
-      if (Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > TOUCH_SLOP) {
-        cancelGesture();
-        return;
+      if (gesture.side == null) {
+        // Full-screen swipe: clear horizontal intent, no edge requirement.
+        if (ay > SWIPE_START && ay >= ax) {
+          cancelGesture();
+          return;
+        }
+        if (ax <= SWIPE_START) return;
+        if (ax <= ay * SWIPE_RATIO) {
+          cancelGesture();
+          return;
+        }
+        if (gesture.fromEditor && selectionInEditor()) {
+          cancelGesture();
+          return;
+        }
+        assignSide(resolveSide(dx));
+        gesture.mode = 'drag';
+      } else {
+        if (ay > ax && ay > TOUCH_SLOP) {
+          cancelGesture();
+          return;
+        }
+        if (ax <= TOUCH_SLOP || ax <= ay * 1.5) return;
+        const towardEdge = gesture.side === 'files' ? dx : -dx;
+        const intended = gesture.fromOpen ? -towardEdge : towardEdge;
+        if (intended <= 0) {
+          cancelGesture();
+          return;
+        }
+        gesture.mode = 'drag';
       }
-      if (Math.abs(dx) <= TOUCH_SLOP || Math.abs(dx) <= Math.abs(dy) * 1.5) return;
-      const towardEdge = gesture.side === 'files' ? dx : -dx;
-      const intended = gesture.fromOpen ? -towardEdge : towardEdge;
-      if (intended <= 0) {
-        cancelGesture();
-        return;
-      }
-      gesture.mode = 'drag';
     }
 
     event.preventDefault();
@@ -216,19 +262,18 @@ export function attachDrawerGestures({ drawer, zones = {}, panels = {} }) {
     }
   }
 
-  const gestureHandlers = new Map();
-  for (const side of Object.keys(zones)) {
-    const zone = zones[side];
-    if (!zone) continue;
-    const onDown = (event) => {
-      if (event.pointerType === 'mouse' || drawer.current()) return;
-      if (side === 'files' && event.clientX > EDGE_PX) return;
-      if (side === 'settings' && event.clientX < window.innerWidth - EDGE_PX) return;
-      startGesture(event, side, false);
-    };
-    zone.addEventListener('pointerdown', onDown);
-    gestureHandlers.set(side, { zone, onDown });
-  }
+  // Full-screen touch/pen swipe: any horizontal drag opens the drawer that
+  // matches its direction (right -> Files, left -> Settings). Vertical drags
+  // are left to the scroller; active text selection drags are ignored.
+  const onDocumentPointerDown = (event) => {
+    if (event.pointerType === 'mouse' || event.isPrimary === false) return;
+    if (modalOpen() || drawer.current()) return;
+    const target = event.target;
+    if (target && target.closest && target.closest('.drawer, .modal-root')) return;
+    if (target && target.closest && target.closest('#editor') && selectionInEditor()) return;
+    startGesture(event, null, false);
+  };
+  document.addEventListener('pointerdown', onDocumentPointerDown);
 
   const panelGestureHandlers = new Map();
   for (const side of Object.keys(panels)) {
@@ -236,10 +281,6 @@ export function attachDrawerGestures({ drawer, zones = {}, panels = {} }) {
     if (!panel) continue;
     const onDown = (event) => {
       if (event.pointerType === 'mouse' || drawer.current() !== side) return;
-      const nearEdge = side === 'files'
-        ? event.clientX <= EDGE_PX
-        : event.clientX >= window.innerWidth - EDGE_PX;
-      if (!nearEdge) return;
       if (event.target && event.target.closest && event.target.closest('button, input, select, textarea, a')) return;
       startGesture(event, side, true);
     };
@@ -275,12 +316,10 @@ export function attachDrawerGestures({ drawer, zones = {}, panels = {} }) {
         panel.removeEventListener('pointerleave', onLeave);
         panel.removeEventListener('pointerdown', onDown);
       }
-      for (const { zone, onDown } of gestureHandlers.values()) {
-        zone.removeEventListener('pointerdown', onDown);
-      }
       for (const { panel, onDown } of panelGestureHandlers.values()) {
         panel.removeEventListener('pointerdown', onDown);
       }
+      document.removeEventListener('pointerdown', onDocumentPointerDown);
       offDrawer();
     },
   };
