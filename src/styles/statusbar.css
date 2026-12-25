@@ -9,10 +9,16 @@
   display: flex;
   justify-content: center;
   padding:
-    0
+    10px
     max(0.75rem, var(--safe-right))
     4px
     max(0.75rem, var(--safe-left));
+  background: linear-gradient(
+    to top,
+    var(--bg) 0%,
+    var(--bg) 60%,
+    transparent 100%
+  );
   pointer-events: none;
   color: var(--ink-faint);
   font-family: var(--font-ui);

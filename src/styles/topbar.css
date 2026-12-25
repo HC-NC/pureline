@@ -16,14 +16,16 @@
     max(0.75rem, var(--safe-right))
     0
     max(0.75rem, var(--safe-left));
-  border-bottom: 1px solid var(--rule);
-  background: var(--topbar-bg);
+  background: linear-gradient(
+    to bottom,
+    var(--bg) 0%,
+    var(--bg) 72%,
+    transparent 100%
+  );
   color: var(--ink-soft);
   font-family: var(--font-ui);
   font-size: var(--ui-size);
   line-height: 1.4;
-  -webkit-backdrop-filter: blur(14px) saturate(1.2);
-  backdrop-filter: blur(14px) saturate(1.2);
   transition: opacity var(--dur) var(--ease);
 }
 
