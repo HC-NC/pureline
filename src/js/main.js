@@ -1,7 +1,7 @@
 /**
  * main.js — composition root. Wires config, editor core, viewport/typewriter,
- * focus tracking, HUD, shortcuts and modes. Storage (Stage 4), the Scriptable
- * bridge (Stage 5) and typing audio (Stage 6) plug in here afterwards.
+ * focus tracking, HUD, shortcuts, modes, storage/autosave, the Scriptable
+ * bridge and procedural typing audio.
  */
 
 import { store } from './core/store.js';
@@ -16,6 +16,7 @@ import { applyModeClasses, toggleAudio, toggleFocus, toggleTypewriter } from './
 import { toggleTheme } from './ui/theme.js';
 import { installStorageBridge } from './storage/bridge.js';
 import { attachDocumentSession } from './storage/autosave.js';
+import { TypingAudio } from './audio/TypingAudio.js';
 
 function boot() {
   store.init();
@@ -49,6 +50,7 @@ function boot() {
 
   attachViewport();
   let typewriter = null;
+  const audio = article ? new TypingAudio({ editor: article, store }) : null;
   if (article) {
     attachFocus(article);
     if (scroller) typewriter = attachTypewriter({ editor: article, scroller, store });
@@ -72,6 +74,7 @@ function boot() {
     typewriter,
     bridge,
     session,
+    audio,
   });
 
   if (session) session.restore();
