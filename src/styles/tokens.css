@@ -16,13 +16,20 @@
   --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
   --dur: 160ms;
 
-  --inset-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --inset-top: env(safe-area-inset-top, 0px);
+  --inset-bottom: var(--safe-bottom);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --topbar-h: calc(var(--inset-top) + 46px);
-  --statusbar-h: calc(26px + var(--safe-bottom));
+  --statusbar-h: calc(26px + var(--inset-bottom));
   --editor-edge: 20px;
+}
+
+/* While the keyboard is up the home-indicator safe area sits under the
+   keyboard, so drop it from the bottom inset (avoids a gap above the keys). */
+html[data-keyboard="true"] {
+  --inset-bottom: 0px;
 }
 
 [data-theme="light"] {

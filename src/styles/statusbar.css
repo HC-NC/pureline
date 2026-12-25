@@ -3,17 +3,17 @@
 .statusbar {
   position: absolute;
   right: 0;
-  bottom: var(--safe-bottom);
+  bottom: 0;
   left: 0;
   z-index: 30;
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  height: calc(var(--statusbar-h) - var(--safe-bottom));
+  height: var(--statusbar-h);
   padding:
     8px
     max(0.75rem, var(--safe-right))
-    4px
+    calc(4px + var(--inset-bottom))
     max(0.75rem, var(--safe-left));
   pointer-events: none;
   color: var(--ink-faint);
