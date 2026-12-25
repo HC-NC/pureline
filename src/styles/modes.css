@@ -10,6 +10,12 @@
   opacity: 1;
 }
 
+/* While manually scrolling, lift dimming so every paragraph is readable;
+   typing, tapping, or moving the caret removes data-scrolling. */
+.focus-mode .editor[data-scrolling="true"] > p {
+  opacity: 1;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .focus-mode .editor > p {
     transition: none;

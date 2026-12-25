@@ -1,8 +1,10 @@
 /**
  * focus.js — tracks the paragraph containing the caret and keeps a single
- * `.is-active` class on it for focus mode. Works for both the caret paragraph
+ * `data-active` marker on it for focus mode. Works for both the caret paragraph
  * and any selection inside a paragraph; keeps the last active paragraph when
- * focus leaves the editor (so opening the HUD never dims the whole page).
+ * focus leaves the editor (so opening a drawer never dims the whole page).
+ * Manual scrolling temporarily lifts dimming (data-scrolling) so the user can
+ * read freely; typing, tapping, or moving the caret restores it.
  *
  * focusUnit is reserved as 'paragraph' | 'sentence' | 'off'. v1 implements
  * paragraph focus; 'sentence' is accepted in config but behaves like
@@ -13,9 +15,29 @@ import { emitter } from '../core/emitter.js';
 import { ACTIVE_ATTRIBUTE, getParagraphs } from './paragraphs.js';
 import { getCaretInfo, ownerParagraph } from './caret.js';
 
+const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'AltGraph']);
+
 export function attachFocus(article) {
   let active = null;
   let frame = 0;
+  let scrolling = false;
+  const scroller = article.closest('.scroller');
+
+  function setScrolling(on) {
+    if (on === scrolling) return;
+    scrolling = on;
+    if (on) article.dataset.scrolling = 'true';
+    else article.removeAttribute('data-scrolling');
+  }
+
+  function restoreDimming() {
+    setScrolling(false);
+  }
+
+  function selectionInEditor() {
+    const sel = window.getSelection();
+    return Boolean(sel && sel.rangeCount > 0 && sel.anchorNode && article.contains(sel.anchorNode));
+  }
 
   function mark(p) {
     if (p === active) return;
@@ -53,25 +75,61 @@ export function attachFocus(article) {
   }
 
   const offs = [
-    () => document.removeEventListener('selectionchange', schedule),
-    emitter.on('editor:change', schedule),
+    () => document.removeEventListener('selectionchange', onSelectionChange),
+    emitter.on('editor:change', () => {
+      restoreDimming();
+      schedule();
+    }),
     emitter.on('editor:load', () => {
+      restoreDimming();
       mark(null);
       reset();
     }),
   ];
 
-  document.addEventListener('selectionchange', schedule);
+  function onSelectionChange() {
+    if (selectionInEditor()) restoreDimming();
+    schedule();
+  }
+
+  function onInput() {
+    restoreDimming();
+    schedule();
+  }
+
+  const onWheel = () => setScrolling(true);
+  const onTouchMove = () => setScrolling(true);
+
+  const onKeyDown = (event) => {
+    if (MODIFIER_KEYS.has(event.key)) return;
+    restoreDimming();
+  };
+
+  document.addEventListener('selectionchange', onSelectionChange);
   article.addEventListener('focusin', schedule);
-  article.addEventListener('input', schedule);
+  article.addEventListener('input', onInput);
+  article.addEventListener('keydown', onKeyDown);
+  article.addEventListener('pointerup', restoreDimming);
+  if (scroller) {
+    scroller.addEventListener('wheel', onWheel, { passive: true });
+    scroller.addEventListener('touchmove', onTouchMove, { passive: true });
+  }
   reset();
 
   return () => {
     if (frame) window.cancelAnimationFrame(frame);
     article.removeEventListener('focusin', schedule);
-    article.removeEventListener('input', schedule);
+    article.removeEventListener('input', onInput);
+    article.removeEventListener('keydown', onKeyDown);
+    article.removeEventListener('pointerup', restoreDimming);
+    if (scroller) {
+      scroller.removeEventListener('wheel', onWheel);
+      scroller.removeEventListener('touchmove', onTouchMove);
+    }
     for (const off of offs) off();
     if (active) active.removeAttribute(ACTIVE_ATTRIBUTE);
     active = null;
+    article.removeAttribute('data-scrolling');
+    scrolling = false;
   };
 }
