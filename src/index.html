@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="light dark">
+  <meta name="theme-color" content="#f3efe6">
+  <meta name="format-detection" content="telephone=no">
+  <title>pureline</title>
+  <script>
+    /* First-paint theme guard: resolve the persisted theme before CSS renders. */
+    (function () {
+      try {
+        var saved = JSON.parse(localStorage.getItem('pureline.config.v1') || 'null');
+        var theme = saved && saved.theme;
+        if (theme !== 'light' && theme !== 'dark') {
+          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (err) { /* keep the default theme */ }
+    })();
+  </script>
+  <link rel="stylesheet" href="styles/tokens.css">
+  <link rel="stylesheet" href="styles/base.css">
+  <link rel="stylesheet" href="styles/modes.css">
+  <link rel="stylesheet" href="styles/boot.css">
+</head>
+<body>
+  <div class="edge" id="hud-edge" aria-hidden="true"></div>
+
+  <header class="hud" id="hud" data-open="false" aria-hidden="true">
+    <div class="hud__doc">
+      <span class="hud__name" id="doc-name">Untitled</span>
+      <span class="hud__dot" id="save-dot" data-state="idle" aria-hidden="true"></span>
+      <span class="hud__status" id="save-status" data-state="idle"></span>
+    </div>
+    <nav class="hud__actions" aria-label="Editor controls">
+      <button type="button" class="hud__action" id="btn-open" data-action="open">Open</button>
+      <button type="button" class="hud__action" id="btn-theme" data-action="theme" aria-pressed="false">Theme</button>
+      <button type="button" class="hud__action" id="btn-focus" data-action="focus" aria-pressed="false">Focus</button>
+      <button type="button" class="hud__action" id="btn-audio" data-action="audio" aria-pressed="false">Audio</button>
+    </nav>
+  </header>
+
+  <main class="app" id="app">
+    <div class="scroller" id="scroller">
+      <article
+        class="editor"
+        id="editor"
+        contenteditable="true"
+        spellcheck="true"
+        autocapitalize="sentences"
+        autocomplete="off"
+        role="textbox"
+        aria-multiline="true"
+        aria-label="Document"
+      ></article>
+    </div>
+  </main>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>

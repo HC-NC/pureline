@@ -1,0 +1,117 @@
+/* base.css — reset, app frame, reading column, paragraph typography. */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+html {
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+body {
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* The app frame tracks the visual viewport (--vvh / --vv-top are written by
+   editor/viewport.js) so the iOS keyboard never covers the caret. */
+.app {
+  position: fixed;
+  top: var(--vv-top, 0px);
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  height: var(--vvh, 100dvh);
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.scroller {
+  flex: 1 1 auto;
+  height: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.scroller::-webkit-scrollbar {
+  display: none;
+}
+
+.editor {
+  min-height: 100%;
+  max-width: calc(var(--column-width) + 2 * var(--pad-x));
+  margin: 0 auto;
+  padding:
+    calc(var(--safe-top) + 4.5rem)
+    max(var(--pad-x), var(--safe-right))
+    max(50vh, var(--safe-bottom))
+    max(var(--pad-x), var(--safe-left));
+  color: var(--ink);
+  font-family: var(--font-serif);
+  font-size: var(--font-size);
+  font-weight: 400;
+  line-height: var(--line-height);
+  letter-spacing: 0.003em;
+  font-kerning: normal;
+  font-variant-ligatures: common-ligatures;
+  caret-color: var(--accent);
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  tab-size: 2;
+  outline: none;
+}
+
+.editor > p {
+  min-height: calc(var(--line-height) * 1em);
+  margin: 0;
+  padding: 0;
+}
+
+/* Book style: paragraphs flow with no gap (--p-gap: 0) and every paragraph
+   except the document's very first one gets a first-line indent. */
+.editor > p + p {
+  margin-top: var(--p-gap);
+  text-indent: var(--p-indent);
+}
+
+.editor > p:first-child {
+  text-indent: 0;
+}
+
+.editor ::selection {
+  background: var(--selection);
+}

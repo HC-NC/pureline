@@ -1,0 +1,27 @@
+/* boot.css — loaded last; first-paint guards around the JS boot. */
+
+/* Hide the document for the instant before config (theme, font size, column
+   width) has been applied, preventing a flash of default typography. */
+html:not([data-booted="true"]) .editor {
+  visibility: hidden;
+}
+
+/* Theme switches ease; only after boot so the first paint never animates. */
+html[data-booted="true"] body,
+html[data-booted="true"] .app {
+  transition:
+    background-color 220ms ease,
+    color 220ms ease;
+}
+
+html[data-booted="true"] .editor {
+  transition: color 220ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html[data-booted="true"] body,
+  html[data-booted="true"] .app,
+  html[data-booted="true"] .editor {
+    transition: none;
+  }
+}

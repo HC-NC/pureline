@@ -1,0 +1,11 @@
+{
+  "name": "pureline",
+  "version": "0.1.0",
+  "private": true,
+  "description": "pureline — a minimalist plain-text editor with zero runtime dependencies.",
+  "license": "MIT",
+  "scripts": {
+    "build": "node build.js",
+    "check": "node build.js --check"
+  }
+}

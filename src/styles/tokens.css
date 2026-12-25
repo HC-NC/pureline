@@ -1,0 +1,52 @@
+/* tokens.css — design tokens and the two palettes (light paper / dark graphite). */
+
+:root {
+  --font-serif: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
+  --font-ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  /* Typography and focus defaults — overridden from persisted config by core/store.js. */
+  --font-size: 19px;
+  --line-height: 1.62;
+  --column-width: 34rem;
+  --p-gap: 0px;
+  --p-indent: 1.5em;
+  --dim: 0.28;
+
+  --ui-size: 0.8125rem;
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --dur: 160ms;
+
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --pad-x: clamp(1.25rem, 6vw, 3rem);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f3efe6;
+  --bg-raised: #ebe6da;
+  --ink: #26231e;
+  --ink-soft: #7b7468;
+  --ink-faint: #aaa294;
+  --rule: rgba(38, 35, 30, 0.12);
+  --hud-bg: rgba(243, 239, 230, 0.86);
+  --accent: #8c5a2c;
+  --selection: rgba(140, 90, 44, 0.2);
+  --danger: #b3412f;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #1b1c1e;
+  --bg-raised: #242629;
+  --ink: #dad6cd;
+  --ink-soft: #8f8b82;
+  --ink-faint: #615e57;
+  --rule: rgba(218, 214, 205, 0.12);
+  --hud-bg: rgba(27, 28, 30, 0.84);
+  --accent: #d39a6a;
+  --selection: rgba(211, 154, 106, 0.26);
+  --danger: #e07a66;
+}

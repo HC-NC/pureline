@@ -1,0 +1,182 @@
+/* modes.css — focus mode dimming and the hidden-by-default HUD. */
+
+/* Focus mode: dim every paragraph except the active one. */
+.focus-mode .editor > p {
+  opacity: var(--dim);
+  transition: opacity var(--dur) var(--ease);
+}
+
+.focus-mode .editor > p.is-active {
+  opacity: 1;
+}
+
+/* Edge reveal strip: invisible, sits over the top safe area so a tap or
+   hover near the top of the screen summons the HUD. */
+.edge {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 15;
+  height: calc(var(--safe-top) + 16px);
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (pointer: coarse) {
+  .edge {
+    height: calc(var(--safe-top) + 42px);
+  }
+}
+
+.hud {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding:
+    calc(var(--safe-top) + 0.55rem)
+    max(1.25rem, var(--safe-right))
+    0.55rem
+    max(1.25rem, var(--safe-left));
+  border-bottom: 1px solid var(--rule);
+  background: var(--hud-bg);
+  color: var(--ink-soft);
+  font-family: var(--font-ui);
+  font-size: var(--ui-size);
+  line-height: 1.4;
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  backdrop-filter: blur(14px) saturate(1.2);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(-0.5rem);
+  transition:
+    opacity var(--dur) var(--ease),
+    transform var(--dur) var(--ease),
+    visibility 0s linear var(--dur);
+}
+
+.hud[data-open="true"] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
+  transition:
+    opacity var(--dur) var(--ease),
+    transform var(--dur) var(--ease),
+    visibility 0s;
+}
+
+.hud__doc {
+  display: flex;
+  align-items: baseline;
+  gap: 0.45rem;
+  min-width: 0;
+}
+
+.hud__name {
+  overflow: hidden;
+  color: var(--ink);
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hud__dot {
+  flex: none;
+  align-self: center;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: transparent;
+  transition: background-color var(--dur) var(--ease);
+}
+
+.hud__dot[data-state="dirty"] {
+  background: var(--accent);
+}
+
+.hud__dot[data-state="saving"] {
+  background: var(--ink-faint);
+  animation: hud-pulse 900ms ease-in-out infinite;
+}
+
+.hud__dot[data-state="error"] {
+  background: var(--danger);
+}
+
+@keyframes hud-pulse {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+.hud__status {
+  color: var(--ink-faint);
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.hud__status[data-state="error"] {
+  color: var(--danger);
+}
+
+.hud__actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 0.1rem;
+}
+
+.hud__action {
+  margin: -0.35rem 0;
+  padding: 0.35rem 0.5rem;
+  border-radius: 6px;
+  color: var(--ink-soft);
+  font-size: var(--ui-size);
+  letter-spacing: 0.01em;
+  transition:
+    color var(--dur) var(--ease),
+    background-color var(--dur) var(--ease);
+}
+
+.hud__action:hover,
+.hud__action:focus-visible {
+  background: rgba(127, 127, 127, 0.12);
+  color: var(--ink);
+  outline: none;
+}
+
+.hud__action[aria-pressed="true"] {
+  color: var(--accent);
+}
+
+@media (max-width: 400px) {
+  .hud {
+    padding-right: max(0.75rem, var(--safe-right));
+    padding-left: max(0.75rem, var(--safe-left));
+  }
+
+  .hud__action {
+    padding-right: 0.4rem;
+    padding-left: 0.4rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .focus-mode .editor > p,
+  .hud,
+  .hud__action,
+  .hud__dot {
+    transition: none;
+  }
+
+  .hud__dot[data-state="saving"] {
+    animation: none;
+  }
+}
