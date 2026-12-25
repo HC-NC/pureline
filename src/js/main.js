@@ -1,7 +1,7 @@
 /**
  * main.js — composition root. Wires config, editor core, viewport/typewriter,
- * focus tracking, HUD, shortcuts, modes, storage/autosave, the Scriptable
- * bridge and procedural typing audio.
+ * focus tracking, top bar/drawers/settings, shortcuts, modes, storage/autosave,
+ * the Scriptable bridge and procedural typing audio.
  */
 
 import { store } from './core/store.js';
@@ -10,7 +10,11 @@ import { Editor } from './editor/Editor.js';
 import { attachViewport } from './editor/viewport.js';
 import { attachTypewriter } from './editor/typewriter.js';
 import { attachFocus } from './editor/focus.js';
-import { attachHud } from './ui/hud.js';
+import { attachTopbar } from './ui/topbar.js';
+import { attachDrawer } from './ui/drawer.js';
+import { attachDrawerGestures } from './ui/drawer-gestures.js';
+import { attachFilesPanel } from './ui/files-panel.js';
+import { attachSettingsPanel } from './ui/settings-panel.js';
 import { attachShortcuts } from './ui/shortcuts.js';
 import { applyModeClasses, toggleAudio, toggleFocus, toggleTypewriter } from './ui/modes.js';
 import { toggleTheme } from './ui/theme.js';
@@ -44,6 +48,7 @@ function boot() {
     new: () => {},
     open: () => {},
     save: () => {},
+    saveAs: () => {},
     theme: () => toggleTheme(),
     focus: () => toggleFocus(),
     audio: () => toggleAudio(),
@@ -57,21 +62,59 @@ function boot() {
     if (scroller) typewriter = attachTypewriter({ editor: article, scroller, store });
   }
 
-  const hud = attachHud({ actions });
-  if (hud) hud.setSaveState('new');
-  attachShortcuts({ actions, hideHud: () => hud && hud.hide() });
+  const drawer = attachDrawer({
+    panels: {
+      files: document.getElementById('drawer-files'),
+      settings: document.getElementById('drawer-settings'),
+    },
+    scrim: document.getElementById('drawer-scrim'),
+    editor: article,
+  });
+
+  const topbar = attachTopbar({
+    onToggle: (side, options) => drawer.toggle(side, options),
+  });
+  if (topbar) topbar.setSaveState('new');
+
+  const filesPanel = attachFilesPanel({
+    container: document.getElementById('files-panel'),
+    actions,
+    close: () => drawer.close(),
+  });
+  const settingsPanel = attachSettingsPanel({
+    container: document.getElementById('settings-panel'),
+  });
+
+  const gestures = attachDrawerGestures({
+    drawer,
+    zones: {
+      files: document.getElementById('hotzone-left'),
+      settings: document.getElementById('hotzone-right'),
+    },
+    panels: {
+      files: document.getElementById('drawer-files'),
+      settings: document.getElementById('drawer-settings'),
+    },
+  });
+
+  attachShortcuts({ actions, onEscape: () => drawer.close() });
 
   let session = null;
   if (editor) {
-    session = attachDocumentSession({ editor, hud, bridge });
+    session = attachDocumentSession({ editor, hud: topbar, bridge });
     actions.new = () => session.new();
     actions.open = () => session.open();
     actions.save = () => session.save();
+    actions.saveAs = () => session.saveAs();
   }
 
   Object.assign(pureline, {
     editor,
-    hud,
+    topbar,
+    drawer,
+    filesPanel,
+    settingsPanel,
+    gestures,
     actions,
     typewriter,
     bridge,

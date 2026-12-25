@@ -9,18 +9,18 @@
  *   Mod+Shift+T    toggle typewriter mode
  *   Mod+Shift+D    toggle light/dark theme
  *   Mod+Shift+M    toggle typing audio (mute)
- *   Escape         dim the HUD
+ *   Escape         close the topmost dialog/drawer (handled by onEscape)
  */
 
 import { toggleAudio, toggleFocus, toggleTypewriter } from './modes.js';
 import { toggleTheme } from './theme.js';
 
-export function attachShortcuts({ actions = {}, hideHud } = {}) {
+export function attachShortcuts({ actions = {}, onEscape } = {}) {
   const onKeyDown = (event) => {
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
 
     if (event.key === 'Escape' && !event.metaKey && !event.ctrlKey && !event.altKey) {
-      if (typeof hideHud === 'function') hideHud();
+      if (typeof onEscape === 'function') onEscape();
       return;
     }
 

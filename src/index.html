@@ -23,24 +23,38 @@
   <link rel="stylesheet" href="styles/tokens.css">
   <link rel="stylesheet" href="styles/base.css">
   <link rel="stylesheet" href="styles/modes.css">
+  <link rel="stylesheet" href="styles/topbar.css">
+  <link rel="stylesheet" href="styles/drawers.css">
   <link rel="stylesheet" href="styles/boot.css">
 </head>
 <body>
-  <div class="edge" id="hud-edge" aria-hidden="true"></div>
+  <div class="hotzone hotzone--left" id="hotzone-left" aria-hidden="true"></div>
+  <div class="hotzone hotzone--right" id="hotzone-right" aria-hidden="true"></div>
 
-  <header class="hud" id="hud" data-open="false" aria-hidden="false">
-    <div class="hud__doc">
-      <span class="hud__name" id="doc-name">Untitled</span>
-      <span class="hud__dot" id="save-dot" data-state="idle" aria-hidden="true"></span>
-      <span class="hud__status" id="save-status" data-state="idle"></span>
+  <header class="topbar" id="topbar">
+    <button
+      type="button"
+      class="topbar__trigger topbar__trigger--left"
+      id="files-trigger"
+      data-drawer="files"
+      aria-label="Files"
+      aria-expanded="false"
+      aria-controls="drawer-files"
+    >Files</button>
+    <div class="topbar__doc">
+      <span class="topbar__name" id="doc-name">Untitled</span>
+      <span class="topbar__dot" id="save-dot" data-state="idle" aria-hidden="true"></span>
+      <span class="topbar__status" id="save-status" data-state="idle" aria-live="polite"></span>
     </div>
-    <nav class="hud__actions" aria-label="Editor controls">
-      <button type="button" class="hud__action" id="btn-new" data-action="new">New</button>
-      <button type="button" class="hud__action" id="btn-open" data-action="open">Open</button>
-      <button type="button" class="hud__action" id="btn-theme" data-action="theme" aria-pressed="false">Theme</button>
-      <button type="button" class="hud__action" id="btn-focus" data-action="focus" aria-pressed="false">Focus</button>
-      <button type="button" class="hud__action" id="btn-audio" data-action="audio" aria-pressed="false">Audio</button>
-    </nav>
+    <button
+      type="button"
+      class="topbar__trigger topbar__trigger--right"
+      id="settings-trigger"
+      data-drawer="settings"
+      aria-label="Settings"
+      aria-expanded="false"
+      aria-controls="drawer-settings"
+    >Settings</button>
   </header>
 
   <main class="app" id="app">
@@ -58,6 +72,36 @@
       ></article>
     </div>
   </main>
+
+  <div class="scrim" id="drawer-scrim" data-visible="false" aria-hidden="true"></div>
+
+  <aside
+    class="drawer drawer--left"
+    id="drawer-files"
+    role="dialog"
+    aria-modal="false"
+    aria-label="Files"
+    aria-hidden="true"
+    tabindex="-1"
+    data-open="false"
+  >
+    <div id="files-panel"></div>
+  </aside>
+
+  <aside
+    class="drawer drawer--right"
+    id="drawer-settings"
+    role="dialog"
+    aria-modal="false"
+    aria-label="Settings"
+    aria-hidden="true"
+    tabindex="-1"
+    data-open="false"
+  >
+    <div id="settings-panel"></div>
+  </aside>
+
+  <div class="modal-root" id="modal-root"></div>
 
   <script type="module" src="js/main.js"></script>
 </body>
