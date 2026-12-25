@@ -1,22 +1,27 @@
 /**
- * main.js — composition root. Stage 1: applies persisted config and guarantees
- * the editor starts with one paragraph. Later stages wire editor, modes, HUD,
- * storage and audio here.
+ * main.js — composition root. Stages 1–2: persists UI config, mounts the
+ * editor core, and exposes a tiny debug/native bridge on window.__pureline.
+ * Later stages wire modes, HUD, storage and audio here.
  */
 
 import { store } from './core/store.js';
-
-function ensureFirstParagraph(editor) {
-  if (editor.querySelector(':scope > p')) return;
-  const p = document.createElement('p');
-  p.appendChild(document.createElement('br'));
-  editor.appendChild(p);
-}
+import { Editor } from './editor/Editor.js';
 
 function boot() {
   store.init();
-  const editor = document.getElementById('editor');
-  if (editor) ensureFirstParagraph(editor);
+  document.execCommand('defaultParagraphSeparator', false, 'p');
+
+  const article = document.getElementById('editor');
+  const editor = article ? new Editor(article) : null;
+
+  window.__pureline = {
+    editor,
+    getText: () => (editor ? editor.getText() : ''),
+    setText: (text) => {
+      if (editor) editor.setText(String(text == null ? '' : text));
+    },
+  };
+
   document.documentElement.dataset.booted = 'true';
 }
 

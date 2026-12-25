@@ -1,0 +1,66 @@
+/**
+ * Editor.js — public facade over the editable <article>. Owns the element,
+ * installs input/paste rules, emits shared-bus events, and exposes plain-text
+ * get/set plus caret placement for the rest of the app.
+ *
+ * Events (via core/emitter):
+ *   'editor:change' { editor, source, inputType? }  — document may have changed
+ *   'editor:load'   { editor, text }                — programmatic setText
+ */
+
+import { emitter } from '../core/emitter.js';
+import { createParagraph, getParagraphs, normalizeEditor, paragraphText } from './paragraphs.js';
+import { setCaret } from './caret.js';
+import { attachInputRules } from './input-rules.js';
+import { attachPaste } from './paste.js';
+import { editorToText, setEditorText } from './serialize.js';
+
+export class Editor {
+  constructor(el) {
+    this.el = el;
+    this._cleanups = [];
+
+    if (getParagraphs(el).length === 0) el.appendChild(createParagraph(''));
+    normalizeEditor(el);
+
+    const onModification = (meta) => {
+      emitter.emit('editor:change', { editor: this, ...meta });
+    };
+    this._cleanups.push(attachInputRules(el, { onChange: onModification }));
+    this._cleanups.push(attachPaste(el, { onChange: onModification }));
+  }
+
+  /** Canonical plain text (paragraphs joined with "\n"). */
+  getText() {
+    return editorToText(this.el);
+  }
+
+  /**
+   * Replaces the document with plain text, builds clean <p> blocks, and puts
+   * the caret at the start or end (without focusing — no keyboard on load).
+   */
+  setText(text, { caret = 'end' } = {}) {
+    setEditorText(this.el, text);
+    const paragraphs = getParagraphs(this.el);
+    if (paragraphs.length > 0) {
+      const p = caret === 'start' ? paragraphs[0] : paragraphs[paragraphs.length - 1];
+      setCaret(this.el, p, caret === 'start' ? 0 : paragraphText(p).length);
+      const scroller = this.el.closest('.scroller');
+      if (scroller) scroller.scrollTop = 0;
+    }
+    emitter.emit('editor:load', { editor: this });
+  }
+
+  /** Focuses the article and places the caret at the start or end. */
+  focus({ at = 'end' } = {}) {
+    const paragraphs = getParagraphs(this.el);
+    if (paragraphs.length === 0) return;
+    const p = at === 'start' ? paragraphs[0] : paragraphs[paragraphs.length - 1];
+    this.el.focus({ preventScroll: true });
+    setCaret(this.el, p, at === 'start' ? 0 : paragraphText(p).length);
+  }
+
+  destroy() {
+    for (const cleanup of this._cleanups.splice(0)) cleanup();
+  }
+}
