@@ -208,6 +208,25 @@
   list-style: none;
 }
 
+.files-update {
+  margin-top: auto;
+  padding-top: 1rem;
+}
+
+.files-update__button {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.files-update__version {
+  color: var(--ink-faint);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
 /* --- Settings panel ---------------------------------------------------- */
 
 .settings-group {

@@ -13,6 +13,8 @@
 import { emitter } from '../core/emitter.js';
 
 export const AUTOSAVE_DELAY_MS = 800;
+/** Scriptable iCloud coordination is slow; wait longer so typing never stutters. */
+export const SCRIPTABLE_AUTOSAVE_DELAY_MS = 1800;
 
 /** Derives a friendly .txt name from the first non-empty line. */
 export function suggestFileName(text) {
@@ -50,7 +52,7 @@ export function attachDocumentSession({
   store,
   promptUnsaved,
   promptRecovery,
-  autosaveDelay = AUTOSAVE_DELAY_MS,
+  autosaveDelay = bridge && bridge.kind === 'scriptable' ? SCRIPTABLE_AUTOSAVE_DELAY_MS : AUTOSAVE_DELAY_MS,
 }) {
   let name = null;
   let dirty = false;

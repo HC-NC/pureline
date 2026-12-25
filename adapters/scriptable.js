@@ -25,7 +25,12 @@
   'use strict';
 
   var PURELINE_HTML = /*__PURELINE_HTML__*/;
-  var HOST_MARKER = '<script>window.__purelineHost = "scriptable";<\/script>';
+  var APP_VERSION = '__PURELINE_VERSION__';
+  var REPO = 'HC-NC/pureline';
+  var RELEASE_API = 'https://api.github.com/repos/' + REPO + '/releases/latest';
+  var UPDATE_ASSET = 'Pureline.scriptable.js';
+  var HOST_MARKER = '<script>window.__purelineHost = "scriptable"; window.__purelineVersion = '
+    + JSON.stringify(APP_VERSION).replace(/</g, '\\u003c') + ';<\/script>';
   var CHUNK_SIZE = 64 * 1024;
   var STATE_FILE = 'pureline-state.json';
   var DRAFT_FILE = 'pureline-draft.txt';
@@ -508,6 +513,82 @@
     await safeEval('window.__pureline.nativeDraftCleared()');
   }
 
+  // --- self-update ---------------------------------------------------------
+
+  function versionParts(value) {
+    return String(value || '').replace(/^v/i, '').split(/[^0-9]+/).filter(Boolean).map(Number);
+  }
+
+  function compareVersions(a, b) {
+    var pa = versionParts(a);
+    var pb = versionParts(b);
+    var length = Math.max(pa.length, pb.length);
+    for (var i = 0; i < length; i += 1) {
+      var x = pa[i] || 0;
+      var y = pb[i] || 0;
+      if (x > y) return 1;
+      if (x < y) return -1;
+    }
+    return 0;
+  }
+
+  async function showAlert(title, message, actions, cancel) {
+    var alert = new Alert();
+    alert.title = title;
+    alert.message = message;
+    for (var i = 0; i < actions.length; i += 1) alert.addAction(actions[i]);
+    if (cancel) alert.addCancelAction(cancel);
+    return alert.present();
+  }
+
+  async function handleUpdate() {
+    try {
+      var releaseReq = new Request(RELEASE_API);
+      releaseReq.timeoutInterval = 4;
+      releaseReq.headers = { Accept: 'application/vnd.github+json' };
+      var release = await releaseReq.loadJSON();
+      var tag = release && release.tag_name ? String(release.tag_name) : '';
+      if (!tag) throw new Error('No release information was found.');
+      var current = 'v' + String(APP_VERSION).replace(/^v/i, '');
+      if (compareVersions(tag, APP_VERSION) <= 0) {
+        await showAlert('pureline', 'You are up to date (' + current + ').', ['OK']);
+        return;
+      }
+      var assets = release && Array.isArray(release.assets) ? release.assets : [];
+      var assetUrl = null;
+      for (var i = 0; i < assets.length; i += 1) {
+        if (assets[i] && assets[i].name === UPDATE_ASSET) {
+          assetUrl = String(assets[i].browser_download_url || '');
+          break;
+        }
+      }
+      if (!assetUrl) throw new Error('Release ' + tag + ' has no ' + UPDATE_ASSET + ' asset.');
+      var choice = await showAlert(
+        'Update available',
+        'pureline ' + tag + ' is available (you have ' + current + '). Install it now?',
+        ['Install'],
+        'Later'
+      );
+      if (choice === -1) return;
+      var fileReq = new Request(assetUrl);
+      fileReq.timeoutInterval = 15;
+      var text = await fileReq.loadString();
+      if (
+        !text
+        || text.indexOf('// icon-color: brown; icon-glyph: pen-nib;') !== 0
+        || text.indexOf('var APP_VERSION = ') === -1
+        || text.indexOf('PURELINE_HTML') === -1
+      ) {
+        throw new Error('The downloaded update failed verification.');
+      }
+      localFm.writeString(module.filename, text);
+      await showAlert('Updated', 'pureline ' + tag + ' was installed. Reopen the script to use it.', ['OK']);
+    } catch (err) {
+      var message = err && err.message ? String(err.message) : 'Could not check for updates.';
+      await showAlert('Update check failed', message, ['OK']);
+    }
+  }
+
   async function promptSaveName(defaultName) {
     var alert = new Alert();
     alert.title = 'Save As';
@@ -572,6 +653,7 @@
         if (type === 'draft-save') return handleDraftSave(actionParam(url, 'name'));
         if (type === 'draft-read') return handleDraftRead();
         if (type === 'draft-clear') return handleDraftClear();
+        if (type === 'update') return handleUpdate();
         return null;
       })
       .catch(function (err) {
@@ -619,6 +701,7 @@
         type === 'open' || type === 'save' || type === 'saveAs' || type === 'ready' || type === 'new'
         || type === 'recent-list' || type === 'recent-open' || type === 'recent-remove'
         || type === 'draft-save' || type === 'draft-read' || type === 'draft-clear'
+        || type === 'update'
       ) {
         if (loaded) runAction(type, url);
         else queue.push({ type: type, url: url });

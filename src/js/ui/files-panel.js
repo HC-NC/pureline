@@ -99,6 +99,31 @@ export function attachFilesPanel({ container, actions = {}, close, recent = null
   }
 
   renderRecent();
+
+  // Scriptable only: self-update from the latest GitHub Release. The native
+  // launcher performs the fetch, confirmation Alert, download and file write.
+  if (typeof window !== 'undefined' && window.__purelineHost === 'scriptable') {
+    const updateSection = el('section', 'files-update');
+    const updateButton = el('button', 'files-action files-update__button', 'Check for updates');
+    updateButton.type = 'button';
+    updateButton.dataset.fileAction = 'update';
+    const rawVersion = typeof window.__purelineVersion === 'string' ? window.__purelineVersion.replace(/^v/i, '') : '';
+    if (rawVersion) updateButton.append(el('span', 'files-update__version', `v${rawVersion}`));
+    updateButton.addEventListener('click', () => {
+      if (typeof close === 'function') close();
+      const frame = document.createElement('iframe');
+      frame.setAttribute('aria-hidden', 'true');
+      frame.style.display = 'none';
+      frame.src = 'pureline://action?type=update';
+      (document.body || document.documentElement).appendChild(frame);
+      window.setTimeout(() => {
+        if (frame.parentNode) frame.parentNode.removeChild(frame);
+      }, 120);
+    });
+    updateSection.append(updateButton);
+    body.append(updateSection);
+  }
+
   const offs = [
     emitter.on('recent:changed', renderRecent),
     emitter.on('storage:saved', renderRecent),

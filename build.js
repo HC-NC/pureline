@@ -85,7 +85,11 @@ async function main() {
   const startedAt = Date.now();
 
   const { html, modules } = buildStandalone(ROOT);
-  const launcher = buildLauncher(ROOT, html);
+  const rawLauncher = buildLauncher(ROOT, html);
+  const version = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || '0.0.0';
+  const launcher = rawLauncher
+    ? rawLauncher.replace("'__PURELINE_VERSION__'", () => JSON.stringify(String(version)))
+    : null;
   const hash = crypto.createHash('sha256').update(html).digest('hex').slice(0, 10);
   const cacheName = `pureline-${hash}`;
   const sw = serviceWorker(cacheName);
