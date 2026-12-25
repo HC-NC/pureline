@@ -4,6 +4,40 @@ A minimalist plain-text editor with zero runtime dependencies. Documents are
 stored as plain `.txt` files; the editor keeps each paragraph as a clean `<p>`
 with text-only content.
 
+## Install
+
+### Web / GitHub Pages (offline PWA)
+
+Open the Pages deployment (or any static server hosting `dist/`) in a browser.
+The app works offline after the first load; use the browser's "Install app" /
+"Add to Home Screen" action to run it standalone.
+
+### iOS — Scriptable
+
+1. Install [Scriptable](https://scriptable.app) from the App Store.
+2. Copy `dist/Pureline.scriptable.js` (from the latest release or `npm run build`)
+   into Scriptable: Scripts → `+` → paste, or open the file in the Files app.
+3. Run the script once; it opens the full editor in a WebView.
+4. The header (`icon-color: brown; icon-glyph: pen-nib`) sets the script's icon
+   inside Scriptable. For a Home Screen icon, create a Shortcuts shortcut with
+   "Run Script" → Pureline and add it to the Home Screen.
+
+### Desktop — Windows, macOS, Linux
+
+Download the release binary for your platform:
+
+- **Windows:** `Pureline-*-setup.exe` — run the installer.
+- **macOS:** `Pureline-*.dmg` — open and drag Pureline to Applications.
+- **Linux:** `Pureline-*.AppImage` — `chmod +x` and run.
+
+Builds are unsigned: on macOS right-click → Open on first launch, on Windows
+choose "More info → Run anyway".
+
+### Android
+
+Download `Pureline-android.apk` from the release and install it (allow
+"Install unknown apps" for your file manager/browser when prompted).
+
 ## Features
 
 - Full-width text area with configurable side margins, font, size, line height,
@@ -40,6 +74,12 @@ with text-only content.
   in the local library directory — invisible in the Files app and not synced to
   iCloud.
 
+### Tauri (desktop & Android wrapper)
+
+- Documents stay as user-chosen `.txt` files; paths come from the native dialog.
+- Last file, recents (up to 8) and the recovery draft live as
+  `pureline-state.json` and `pureline-draft.json` in the app-data directory.
+
 ### Memory fallback
 
 When neither a native bridge nor File System Access is available, saving and
@@ -58,9 +98,13 @@ use `localStorage`.
 ```sh
 npm run check   # validate and bundle in memory
 npm test        # pure node:test unit tests (no browser)
-npm run build   # write dist/pureline.html and dist/Pureline.scriptable.js
+npm run build   # write dist/ (HTML, Scriptable launcher, PWA files)
+npm run icon    # regenerate assets/icon.png and src-tauri/icons/ from assets/icon.svg
+npx @tauri-apps/cli build   # native desktop bundles (requires Rust + Tauri v2)
 ```
 
 The build bundles source modules with the tiny zero-dependency bundler in
 `scripts/bundle.js`; `src/package.json` only marks source `.js` files as ES
-modules for the Node test runner.
+modules for the Node test runner. Releases are built by
+`.github/workflows/release.yml` on `v*` tags (and manual dispatch); pushes to
+`main` deploy the PWA via `.github/workflows/pages.yml`.
