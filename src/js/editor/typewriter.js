@@ -289,6 +289,10 @@ export function attachTypewriter({ editor, scroller, store }) {
     if (!enabled) {
       tween = null;
       cancelFrame();
+      suppressed = false;
+      // Normal-mode layout starts at the top; mark the write so it is not
+      // mistaken for a user scroll.
+      writeScroll(0);
       return;
     }
     resume();

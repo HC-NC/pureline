@@ -60,12 +60,20 @@ button {
 .scroller {
   flex: 1 1 auto;
   height: var(--vvh);
-  padding-block: calc(var(--vvh, 100dvh) * 0.5);
+  /* Normal mode: text starts below the top bar and ends above the status bar. */
+  padding-top: calc(var(--topbar-h) + var(--top-margin, 24px));
+  padding-bottom: calc(var(--statusbar-h) + 32px);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
+}
+
+/* Typewriter mode: half a visual viewport of padding on both sides centres the
+   active line at 50% of the visible area (set by editor/typewriter.js). */
+.typewriter-mode .scroller {
+  padding-block: calc(var(--vvh, 100dvh) * 0.5);
 }
 
 .scroller::-webkit-scrollbar {
