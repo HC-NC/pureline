@@ -26,6 +26,13 @@ jobs:
         with:
           name: web
           path: release/*
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          draft: false
+          prerelease: false
+          fail_on_unmatched_files: false
+          files: release/*
 
   desktop:
     strategy:
@@ -72,6 +79,13 @@ jobs:
         with:
           name: desktop-${{ matrix.platform }}
           path: release/*
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          draft: false
+          prerelease: false
+          fail_on_unmatched_files: false
+          files: release/*
 
   android:
     runs-on: ubuntu-latest
@@ -100,11 +114,15 @@ jobs:
           packages: 'platform-tools platforms;android-34 build-tools;34.0.0 ndk;26.1.10909125'
       - name: Android NDK environment
         run: echo "NDK_HOME=$ANDROID_HOME/ndk/26.1.10909125" >> "$GITHUB_ENV"
+      - name: Install Tauri CLI
+        # Tauri's generated Android Gradle project shells out to `npm run tauri`,
+        # so the CLI must be resolvable from node_modules/.bin for the whole job.
+        run: npm install --no-save @tauri-apps/cli@^2
       - run: npm run build
       - name: Init Android project
-        run: npx --yes @tauri-apps/cli@^2 android init --ci
+        run: npm run tauri -- android init --ci
       - name: Build APK
-        run: npx --yes @tauri-apps/cli@^2 android build --apk
+        run: npm run tauri -- android build --apk
       - name: Stage artifacts
         run: |
           mkdir -p release
@@ -113,18 +131,10 @@ jobs:
         with:
           name: android
           path: release/*
-
-  release:
-    needs: [web, desktop, android]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: artifacts
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'nightly' }}
-          name: ${{ github.ref_type == 'tag' && github.ref_name || 'pureline nightly' }}
-          prerelease: ${{ github.ref_type != 'tag' }}
-          generate_release_notes: true
-          files: artifacts/**/*
+          tag_name: ${{ github.ref_name }}
+          draft: false
+          prerelease: false
+          fail_on_unmatched_files: false
+          files: release/*
