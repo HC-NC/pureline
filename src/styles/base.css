@@ -53,16 +53,19 @@ button {
   display: flex;
   flex-direction: column;
   height: var(--vvh, 100dvh);
+  padding-top: var(--topbar-h);
+  padding-bottom: var(--statusbar-h);
   overflow: hidden;
   background: var(--bg);
 }
 
 .scroller {
   flex: 1 1 auto;
-  height: var(--vvh);
-  /* Normal mode: text starts below the top bar and ends above the status bar. */
-  padding-top: calc(var(--topbar-h) + var(--top-margin, 24px));
-  padding-bottom: calc(var(--statusbar-h) + 32px);
+  min-height: 0;
+  /* The app frame reserves the chrome, so the scrollport is strictly the band
+     between the top and bottom bars; content can never scroll behind either. */
+  padding-top: var(--editor-edge);
+  padding-bottom: var(--editor-edge);
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -71,10 +74,10 @@ button {
   scrollbar-width: none;
 }
 
-/* Typewriter mode: half a visual viewport of padding on both sides centres the
-   active line at 50% of the visible area (set by editor/typewriter.js). */
+/* Typewriter mode: half the visible band of padding on both sides centres the
+   active line at 50% of the area between the bars (set by editor/typewriter.js). */
 .typewriter-mode .scroller {
-  padding-block: calc(var(--vvh, 100dvh) * 0.5);
+  padding-block: calc((var(--vvh, 100dvh) - var(--topbar-h) - var(--statusbar-h)) * 0.5);
 }
 
 .scroller::-webkit-scrollbar {

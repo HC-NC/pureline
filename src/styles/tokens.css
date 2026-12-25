@@ -21,8 +21,8 @@
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
   --topbar-h: calc(var(--safe-top) + 46px);
-  --top-margin: 24px;
   --statusbar-h: calc(26px + var(--safe-bottom));
+  --editor-edge: 20px;
 }
 
 [data-theme="light"] {
