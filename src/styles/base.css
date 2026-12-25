@@ -19,13 +19,6 @@ body {
   overflow: hidden;
 }
 
-/* Scriptable presents the WebView under its native close/share controls;
-   reserve room so the top bar sits below them. */
-html[data-platform="scriptable"] {
-  --scriptable-top-inset: 52px;
-  --topbar-h: calc(var(--safe-top) + var(--scriptable-top-inset) + 46px);
-}
-
 html {
   background: var(--bg);
   color: var(--ink);

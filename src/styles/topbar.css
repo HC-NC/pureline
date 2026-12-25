@@ -12,7 +12,7 @@
   gap: 0.5rem;
   height: var(--topbar-h);
   padding:
-    calc(var(--safe-top) + var(--scriptable-top-inset, 0px))
+    var(--inset-top)
     max(0.75rem, var(--safe-right))
     0
     max(0.75rem, var(--safe-left));
