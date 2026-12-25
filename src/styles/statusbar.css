@@ -9,7 +9,7 @@
   display: flex;
   justify-content: center;
   padding:
-    10px
+    8px
     max(0.75rem, var(--safe-right))
     4px
     max(0.75rem, var(--safe-left));
