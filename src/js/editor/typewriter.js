@@ -148,17 +148,28 @@ export function attachTypewriter({ editor, scroller, store }) {
    * Target scrollTop that puts the caret line's centre at the centre of the
    * scroller viewport.
    */
+  /** Bar heights (px) reserved by the translucent chrome over the scroller. */
+  function bandInsets() {
+    const styles = window.getComputedStyle(document.documentElement);
+    const top = parseFloat(styles.getPropertyValue('--topbar-h')) || 0;
+    const bottom = parseFloat(styles.getPropertyValue('--statusbar-h')) || 0;
+    return { bandTop: top, bandBottom: bottom };
+  }
+
   function targetScrollTop() {
     const rect = getCaretRect(editor);
     if (!rect) return null;
     const box = scroller.getBoundingClientRect();
     const caretCenter = (rect.top + rect.bottom) / 2;
+    const { bandTop, bandBottom } = bandInsets();
     return computeCenteredScrollTop({
       scrollTop: scroller.scrollTop,
       scrollerTop: box.top,
       clientHeight: scroller.clientHeight,
       caretCenter,
       scrollHeight: scroller.scrollHeight,
+      bandTop,
+      bandBottom,
     });
   }
 

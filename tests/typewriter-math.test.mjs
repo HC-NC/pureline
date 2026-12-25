@@ -55,6 +55,20 @@ test('the target is clamped to the scrollable range', () => {
   assert.equal(atBottom, 3400);
 });
 
+test('band insets centre the caret between the bars, not the full frame', () => {
+  // Frame 0..700; top bar 50, status bar 40 → band centre at 50 + 610/2 = 355.
+  const top = computeCenteredScrollTop({
+    scrollTop: 500,
+    scrollerTop: 0,
+    clientHeight: 700,
+    caretCenter: 455,
+    scrollHeight: 4000,
+    bandTop: 50,
+    bandBottom: 40,
+  });
+  assert.equal(top, 600);
+});
+
 test('short documents cannot scroll', () => {
   const top = computeCenteredScrollTop({
     scrollTop: 0,
