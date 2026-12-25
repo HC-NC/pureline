@@ -1,4 +1,4 @@
-/* base.css — reset, app frame, reading column, paragraph typography. */
+/* base.css — reset, app frame, full-width text area, paragraph typography. */
 
 *,
 *::before,
@@ -73,15 +73,13 @@ button {
 }
 
 .editor {
-  max-width: calc(var(--column-width) + 2 * var(--pad-x));
-  margin: 0 auto;
   padding:
     0
-    max(var(--pad-x), var(--safe-right))
+    max(24px, var(--side-margin), var(--safe-right))
     0
-    max(var(--pad-x), var(--safe-left));
+    max(24px, var(--side-margin), var(--safe-left));
   color: var(--ink);
-  font-family: var(--font-serif);
+  font-family: var(--font-editor);
   font-size: var(--font-size);
   font-weight: 400;
   line-height: var(--line-height);

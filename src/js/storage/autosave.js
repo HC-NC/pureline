@@ -184,6 +184,7 @@ export function attachDocumentSession({ editor, hud, bridge, autosaveDelay = AUT
     lastSavedAt = 0;
     setFileName(name);
     setState('clean');
+    editor.focusFirstParagraph();
     emitter.emit('storage:opened', { name });
     return { name };
   }
@@ -212,7 +213,7 @@ export function attachDocumentSession({ editor, hud, bridge, autosaveDelay = AUT
         detach = Promise.resolve();
       }
     }
-    editor.focus({ at: 'start' });
+    editor.focusFirstParagraph();
     emitter.emit('storage:new', {});
     return detach.then(() => ({ name: null, dirty: false }));
   }
@@ -240,6 +241,7 @@ export function attachDocumentSession({ editor, hud, bridge, autosaveDelay = AUT
     lastSavedAt = 0;
     setFileName(name);
     setState('clean');
+    editor.focusFirstParagraph();
     emitter.emit('storage:opened', { name, restored: true });
     return { name };
   }

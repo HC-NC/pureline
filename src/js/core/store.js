@@ -4,33 +4,42 @@
  * text lives here.
  *
  * Config shape (pureline.config.v1):
- *   theme       'auto' | 'light' | 'dark'
- *   pGap        CSS length (default '0.25em')
- *   pIndent     CSS length (default '1.5em', first-line indent on every paragraph)
- *   fontSize    number, px
- *   columnWidth number, rem
- *   dim         number, 0..1 (opacity of inactive paragraphs in focus mode)
- *   focusUnit   'paragraph' | 'sentence' | 'off'  (sentence reserved; v1 implements paragraph)
- *   typewriter  boolean
- *   muted       boolean
- *   spellcheck  boolean (default false)
+ *   theme           'auto' | 'light' | 'dark'
+ *   fontFamily      id from core/fonts.js (default 'system-serif')
+ *   pGap            CSS length (default '0.25em')
+ *   pIndent         CSS length (default '1.5em', first-line indent on every paragraph)
+ *   fontSize        number, px
+ *   lineHeight      number, 1.2..2.2
+ *   sideMargin      number, 2..16 vw
+ *   dim             number, 0..1 (opacity of inactive paragraphs in focus mode)
+ *   focusUnit       'paragraph' | 'sentence' | 'off'  (sentence reserved; v1 implements paragraph)
+ *   typewriter      boolean
+ *   muted           boolean
+ *   spellcheck      boolean (default false)
+ *   smartTypography boolean (default true)
+ *   autosave        boolean (default true; bound files only)
  */
 
 import { emitter } from './emitter.js';
+import { DEFAULT_FONT_ID, fontStack, isFontId } from './fonts.js';
 
 export const STORAGE_KEY = 'pureline.config.v1';
 
 export const DEFAULT_CONFIG = Object.freeze({
   theme: 'auto',
+  fontFamily: DEFAULT_FONT_ID,
   pGap: '0.25em',
   pIndent: '1.5em',
   fontSize: 19,
-  columnWidth: 34,
+  lineHeight: 1.62,
+  sideMargin: 6,
   dim: 0.28,
   focusUnit: 'off',
   typewriter: false,
   muted: false,
   spellcheck: false,
+  smartTypography: true,
+  autosave: true,
 });
 
 const LENGTH_LIMITS = {
@@ -40,9 +49,12 @@ const LENGTH_LIMITS = {
 
 const RANGES = {
   fontSize: [15, 28],
-  columnWidth: [24, 52],
+  lineHeight: [1.2, 2.2],
+  sideMargin: [2, 16],
   dim: [0.1, 0.8],
 };
+
+const BOOLEAN_KEYS = ['typewriter', 'muted', 'spellcheck', 'smartTypography', 'autosave'];
 
 const THEMES = new Set(['auto', 'light', 'dark']);
 const FOCUS_UNITS = new Set(['paragraph', 'sentence', 'off']);
@@ -75,10 +87,12 @@ function sanitizeLength(raw, key) {
   return fallback;
 }
 
-function sanitize(raw) {
+/** Returns a clean, complete config object; unknown keys are dropped. */
+export function sanitizeConfig(raw) {
   const out = { ...DEFAULT_CONFIG };
   if (!raw || typeof raw !== 'object') return out;
   if (THEMES.has(raw.theme)) out.theme = raw.theme;
+  if (isFontId(raw.fontFamily)) out.fontFamily = raw.fontFamily;
   out.pGap = sanitizeLength(raw.pGap, 'pGap');
   out.pIndent = sanitizeLength(raw.pIndent, 'pIndent');
   for (const key of Object.keys(RANGES)) {
@@ -88,16 +102,16 @@ function sanitize(raw) {
     }
   }
   if (FOCUS_UNITS.has(raw.focusUnit)) out.focusUnit = raw.focusUnit;
-  if (typeof raw.typewriter === 'boolean') out.typewriter = raw.typewriter;
-  if (typeof raw.muted === 'boolean') out.muted = raw.muted;
-  if (typeof raw.spellcheck === 'boolean') out.spellcheck = raw.spellcheck;
+  for (const key of BOOLEAN_KEYS) {
+    if (typeof raw[key] === 'boolean') out[key] = raw[key];
+  }
   return out;
 }
 
 function read() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    return sanitize(raw ? JSON.parse(raw) : null);
+    return sanitizeConfig(raw ? JSON.parse(raw) : null);
   } catch (err) {
     return { ...DEFAULT_CONFIG };
   }
@@ -128,10 +142,12 @@ export function applyConfig(next = config) {
   const root = document.documentElement;
   const resolved = resolveTheme(next.theme);
   root.dataset.theme = resolved;
+  root.style.setProperty('--font-editor', fontStack(next.fontFamily));
   root.style.setProperty('--p-gap', next.pGap);
   root.style.setProperty('--p-indent', next.pIndent);
   root.style.setProperty('--font-size', `${next.fontSize}px`);
-  root.style.setProperty('--column-width', `${next.columnWidth}rem`);
+  root.style.setProperty('--line-height', String(next.lineHeight));
+  root.style.setProperty('--side-margin', `${next.sideMargin}vw`);
   root.style.setProperty('--dim', String(next.dim));
   const editor = document.getElementById('editor');
   if (editor) {
@@ -173,7 +189,7 @@ export const store = {
 
   /** Merges a patch into config, persists it, and emits 'config' (+ 'theme' when the concrete theme changed). */
   set(patch) {
-    const next = sanitize({ ...config, ...patch });
+    const next = sanitizeConfig({ ...config, ...patch });
     const changed = Object.keys(next).some((key) => next[key] !== config[key]);
     if (!changed) return { ...config };
     const previousTheme = resolveTheme(config.theme);

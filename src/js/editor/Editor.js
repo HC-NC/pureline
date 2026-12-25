@@ -60,6 +60,11 @@ export class Editor {
     setCaret(this.el, p, at === 'start' ? 0 : paragraphText(p).length);
   }
 
+  /** Focuses the editor with the caret at the start of the first paragraph. */
+  focusFirstParagraph() {
+    this.focus({ at: 'start' });
+  }
+
   destroy() {
     for (const cleanup of this._cleanups.splice(0)) cleanup();
   }

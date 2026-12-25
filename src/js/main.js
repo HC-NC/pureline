@@ -83,6 +83,8 @@ function boot() {
   if (session) session.restore();
 
   document.documentElement.dataset.booted = 'true';
+  // The editor is hidden until boot completes, so focus must wait for it.
+  if (editor) editor.focusFirstParagraph();
 }
 
 boot();
