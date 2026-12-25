@@ -128,7 +128,7 @@ function boot() {
     };
     session = attachDocumentSession({
       editor,
-      hud: topbar,
+      topbar,
       bridge,
       draft,
       recent: recentStore,

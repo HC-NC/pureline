@@ -43,7 +43,7 @@ export function needsUnsavedGuard({ dirty, name, autosave, hasText }) {
 
 export function attachDocumentSession({
   editor,
-  hud,
+  topbar,
   bridge,
   draft,
   recent,
@@ -68,10 +68,10 @@ export function attachDocumentSession({
   }
 
   const setState = (state) => {
-    if (hud) hud.setSaveState(state);
+    if (topbar) topbar.setSaveState(state);
   };
   const setFileName = (next) => {
-    if (hud) hud.setFileName(next || 'Untitled');
+    if (topbar) topbar.setFileName(next || 'Untitled');
   };
   const idleState = () => (dirty ? 'dirty' : name ? 'clean' : 'new');
 

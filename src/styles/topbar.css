@@ -17,7 +17,7 @@
     0
     max(0.75rem, var(--safe-left));
   border-bottom: 1px solid var(--rule);
-  background: var(--hud-bg);
+  background: var(--topbar-bg);
   color: var(--ink-soft);
   font-family: var(--font-ui);
   font-size: var(--ui-size);

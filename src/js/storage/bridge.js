@@ -3,10 +3,9 @@
  *
  * Priority:
  *   1. A bridge already installed by the host (e.g. the Scriptable launcher).
- *   2. The desktop File System Access adapter (Chromium).
- *   3. The session-only memory fallback.
- *
- * Stage 5 will add native Scriptable detection ahead of the desktop branch.
+ *   2. The native Scriptable WebView bridge.
+ *   3. The desktop File System Access adapter (Chromium).
+ *   4. The session-only memory fallback.
  */
 
 import { isStorageBridge } from './contract.js';
