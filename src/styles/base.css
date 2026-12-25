@@ -106,6 +106,7 @@ button {
 }
 
 .editor > p {
+  line-height: var(--line-height);
   min-height: calc(var(--line-height) * 1em);
   margin: 0;
   padding: 0;

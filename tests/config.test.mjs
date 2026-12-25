@@ -4,7 +4,7 @@ import { DEFAULT_CONFIG, sanitizeConfig } from '../src/js/core/store.js';
 
 test('defaults include the Iteration 2 typography and behaviour keys', () => {
   assert.equal(DEFAULT_CONFIG.fontFamily, 'system-serif');
-  assert.equal(DEFAULT_CONFIG.lineHeight, 1.62);
+  assert.equal(DEFAULT_CONFIG.lineHeight, 1.7);
   assert.equal(DEFAULT_CONFIG.sideMargin, 6);
   assert.equal(DEFAULT_CONFIG.autosave, true);
   assert.equal(DEFAULT_CONFIG.smartTypography, true);
@@ -22,7 +22,7 @@ test('missing or invalid input resolves to a complete default config', () => {
 test('numeric ranges are clamped on both ends', () => {
   const low = sanitizeConfig({ fontSize: 1, lineHeight: 0, sideMargin: -5, dim: 0 });
   assert.equal(low.fontSize, 12);
-  assert.equal(low.lineHeight, 1.0);
+  assert.equal(low.lineHeight, 1.1);
   assert.equal(low.sideMargin, 0);
   assert.equal(low.dim, 0.1);
 

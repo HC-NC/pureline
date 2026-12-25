@@ -9,7 +9,7 @@
  *   pGap            CSS length (default '0.25em')
  *   pIndent         CSS length (default '1.5em', first-line indent on every paragraph)
  *   fontSize        number, px
- *   lineHeight      number, 1.0..2.5
+ *   lineHeight      number, 1.1..2.5
  *   sideMargin      number, 0..25 vw
  *   dim             number, 0.1..0.9 (opacity of inactive paragraphs in focus mode)
  *   focusUnit       'paragraph' | 'sentence' | 'off'  (sentence reserved; v1 implements paragraph)
@@ -32,7 +32,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   pGap: '0.25em',
   pIndent: '1.5em',
   fontSize: 19,
-  lineHeight: 1.62,
+  lineHeight: 1.7,
   sideMargin: 6,
   dim: 0.28,
   focusUnit: 'off',
@@ -51,7 +51,7 @@ const LENGTH_LIMITS = {
 
 const RANGES = {
   fontSize: [12, 36],
-  lineHeight: [1.0, 2.5],
+  lineHeight: [1.1, 2.5],
   sideMargin: [0, 25],
   dim: [0.1, 0.9],
 };

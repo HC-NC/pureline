@@ -54,7 +54,7 @@ export function attachSettingsPanel({ container }) {
   });
   const lineHeightRow = numberRow({
     label: 'Line height',
-    min: 1,
+    min: 1.1,
     max: 2.5,
     step: 0.05,
     onChange: (value) => store.set({ lineHeight: value }),
