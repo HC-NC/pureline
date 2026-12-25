@@ -1,0 +1,86 @@
+/* dialog.css — minimal modal dialogs for unsaved changes and draft recovery. */
+
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgba(20, 18, 15, 0.3);
+}
+
+.modal {
+  width: min(360px, 100%);
+  padding: 1.1rem;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  background: var(--bg-raised);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.22);
+}
+
+.modal__title {
+  margin: 0 0 0.4rem;
+  color: var(--ink);
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.modal__message {
+  margin: 0 0 1rem;
+  color: var(--ink-soft);
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.modal__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.4rem;
+}
+
+.modal__btn {
+  padding: 0.45rem 0.75rem;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  color: var(--ink);
+  font-size: 0.8125rem;
+  transition: background-color var(--dur) var(--ease);
+}
+
+.modal__btn:hover,
+.modal__btn:focus-visible {
+  background: rgba(127, 127, 127, 0.12);
+  outline: none;
+}
+
+.modal__btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.modal__btn--primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.modal__btn--primary:hover,
+.modal__btn--primary:focus-visible {
+  background: var(--accent);
+  color: var(--bg);
+}
+
+.modal__btn--danger {
+  color: var(--danger);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal__btn {
+    transition: none;
+  }
+}

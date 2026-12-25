@@ -18,6 +18,7 @@ import { toggleTheme } from './theme.js';
 export function attachShortcuts({ actions = {}, onEscape } = {}) {
   const onKeyDown = (event) => {
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
+    if (document.documentElement.dataset.modal === 'true') return;
 
     if (event.key === 'Escape' && !event.metaKey && !event.ctrlKey && !event.altKey) {
       if (typeof onEscape === 'function') onEscape();

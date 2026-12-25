@@ -27,6 +27,8 @@
   var HOST_MARKER = '<script>window.__purelineHost = "scriptable";<\/script>';
   var CHUNK_SIZE = 64 * 1024;
   var STATE_FILE = 'pureline-state.json';
+  var DRAFT_FILE = 'pureline-draft.txt';
+  var MAX_RECENT = 8;
 
   var localFm = FileManager.local();
   var cloudFm = null;
@@ -65,31 +67,114 @@
     return localFm.joinPath(stateDir(), STATE_FILE);
   }
 
+  function emptyState() {
+    return { fileName: null, recent: [], draft: null };
+  }
+
+  function normalizeRecentEntries(raw) {
+    var out = [];
+    if (!Array.isArray(raw)) return out;
+    for (var i = 0; i < raw.length && out.length < MAX_RECENT; i += 1) {
+      var entry = raw[i];
+      if (!entry || typeof entry.path !== 'string' || !entry.path) continue;
+      var name = typeof entry.name === 'string' && entry.name
+        ? entry.name
+        : localFm.fileName(entry.path, true);
+      out.push({
+        path: entry.path,
+        name: name || 'untitled.txt',
+        openedAt: Number(entry.openedAt) || 0,
+      });
+    }
+    return out;
+  }
+
   function readState() {
     try {
       var path = stateFilePath();
-      if (!localFm.fileExists(path)) return { fileName: null };
+      if (!localFm.fileExists(path)) return emptyState();
       var raw = localFm.readString(path);
-      if (!raw) return { fileName: null };
+      if (!raw) return emptyState();
       var parsed = JSON.parse(raw);
-      var fileName = parsed && typeof parsed.fileName === 'string' && parsed.fileName.trim()
+      if (!parsed || typeof parsed !== 'object') return emptyState();
+      var fileName = typeof parsed.fileName === 'string' && parsed.fileName.trim()
         ? parsed.fileName.trim()
         : null;
-      return { fileName: fileName };
+      var draft = null;
+      if (parsed.draft && typeof parsed.draft === 'object') {
+        var draftName = typeof parsed.draft.name === 'string' && parsed.draft.name.trim()
+          ? parsed.draft.name.trim()
+          : null;
+        draft = {
+          name: draftName,
+          updatedAt: Number(parsed.draft.updatedAt) || 0,
+        };
+      }
+      return {
+        fileName: fileName,
+        recent: normalizeRecentEntries(parsed.recent),
+        draft: draft,
+      };
     } catch (err) {
-      return { fileName: null };
+      return emptyState();
     }
   }
 
-  function writeState(fileName) {
+  function writeStateObject(state) {
     try {
       var dir = stateDir();
       if (!localFm.fileExists(dir) && typeof localFm.createDirectory === 'function') {
         localFm.createDirectory(dir, true);
       }
-      localFm.writeString(stateFilePath(), JSON.stringify({ fileName: fileName || null }));
+      localFm.writeString(stateFilePath(), JSON.stringify({
+        version: 2,
+        fileName: state.fileName || null,
+        recent: state.recent || [],
+        draft: state.draft || null,
+      }));
     } catch (err) {
       /* state is a convenience; saving still succeeds without it */
+    }
+  }
+
+  function updateState(patch) {
+    var state = readState();
+    if (patch && Object.prototype.hasOwnProperty.call(patch, 'fileName')) {
+      state.fileName = patch.fileName || null;
+    }
+    if (patch && Object.prototype.hasOwnProperty.call(patch, 'recent')) {
+      state.recent = normalizeRecentEntries(patch.recent);
+    }
+    if (patch && Object.prototype.hasOwnProperty.call(patch, 'draft')) {
+      state.draft = patch.draft || null;
+    }
+    writeStateObject(state);
+    return state;
+  }
+
+  function touchRecent(filePath, fileName) {
+    if (!filePath || !fileName) return;
+    var state = readState();
+    var next = [{ path: filePath, name: fileName, openedAt: Date.now() }];
+    for (var i = 0; i < state.recent.length; i += 1) {
+      var entry = state.recent[i];
+      if (entry.path === filePath) continue;
+      next.push(entry);
+    }
+    state.recent = next.slice(0, MAX_RECENT);
+    writeStateObject(state);
+  }
+
+  function draftFilePath() {
+    return localFm.joinPath(stateDir(), DRAFT_FILE);
+  }
+
+  function removeDraftFile() {
+    try {
+      var path = draftFilePath();
+      if (localFm.fileExists(path)) localFm.remove(path);
+    } catch (err) {
+      /* best-effort */
     }
   }
 
@@ -164,6 +249,15 @@
     return value == null ? '' : String(value);
   }
 
+  async function pullDocumentNullable() {
+    try {
+      var value = await wv.evaluateJavaScript('window.__pureline.pull()', false);
+      return value == null ? null : String(value);
+    } catch (err) {
+      return null;
+    }
+  }
+
   async function pushDocument(name, content) {
     var fileName = String(name || 'untitled.txt');
     var text = String(content == null ? '' : content);
@@ -195,26 +289,33 @@
     );
   }
 
-  async function readManaged(fileName) {
+  async function readPath(filePath) {
     var fm = docManager();
-    var path = fm.joinPath(fm.documentsDirectory(), fileName);
-    if (!fm.fileExists(path)) return null;
+    if (!fm.fileExists(filePath)) return null;
     try {
-      if (typeof fm.isFileStoredIniCloud === 'function' && fm.isFileStoredIniCloud(path)) {
+      if (typeof fm.isFileStoredIniCloud === 'function' && fm.isFileStoredIniCloud(filePath)) {
         if (
           typeof fm.isFileDownloaded === 'function'
-          && !fm.isFileDownloaded(path)
+          && !fm.isFileDownloaded(filePath)
           && typeof fm.downloadFileFromiCloud === 'function'
         ) {
-          await fm.downloadFileFromiCloud(path);
+          await fm.downloadFileFromiCloud(filePath);
         }
       }
-      var content = fm.readString(path);
+      var content = fm.readString(filePath);
       if (content == null) return null;
-      return { path: path, content: String(content) };
+      return String(content);
     } catch (err) {
       return null;
     }
+  }
+
+  async function readManaged(fileName) {
+    var fm = docManager();
+    var path = fm.joinPath(fm.documentsDirectory(), fileName);
+    var content = await readPath(path);
+    if (content == null) return null;
+    return { path: path, content: content };
   }
 
   // --- actions -------------------------------------------------------------
@@ -225,6 +326,7 @@
     if (doc) {
       activePath = doc.path;
       activeName = state.fileName;
+      touchRecent(activePath, activeName);
       await pushDocument(activeName, doc.content);
       return;
     }
@@ -283,13 +385,126 @@
     await pushDocument(nextName, content);
     activePath = nextPath;
     activeName = nextName;
-    writeState(activeName);
+    updateState({ fileName: activeName });
+    touchRecent(activePath, activeName);
   }
 
   async function handleNew() {
     activePath = null;
     activeName = null;
-    writeState(null);
+    updateState({ fileName: null });
+  }
+
+  async function handleRecentList() {
+    var state = readState();
+    var fm = docManager();
+    var list = [];
+    for (var i = 0; i < state.recent.length; i += 1) {
+      var entry = state.recent[i];
+      var unavailable = true;
+      try {
+        unavailable = !fm.fileExists(entry.path);
+      } catch (err) {
+        unavailable = true;
+      }
+      list.push({
+        id: entry.path,
+        name: entry.name,
+        openedAt: entry.openedAt,
+        unavailable: unavailable,
+      });
+    }
+    await safeEval('window.__pureline.nativeRecentList(' + jsString(JSON.stringify(list)) + ')');
+  }
+
+  async function handleRecentOpen(id) {
+    var state = readState();
+    var entry = null;
+    for (var i = 0; i < state.recent.length; i += 1) {
+      if (state.recent[i].path === id) {
+        entry = state.recent[i];
+        break;
+      }
+    }
+    if (!entry) {
+      await safeEval('window.__pureline.nativeOpenCanceled()');
+      return;
+    }
+    var content = await readPath(entry.path);
+    if (content == null) {
+      await safeEval('window.__pureline.nativeOpenCanceled()');
+      return;
+    }
+    await pushDocument(entry.name, content);
+    activePath = entry.path;
+    activeName = entry.name;
+    updateState({ fileName: activeName });
+    touchRecent(activePath, activeName);
+  }
+
+  async function handleRecentRemove(id) {
+    var state = readState();
+    var kept = [];
+    for (var i = 0; i < state.recent.length; i += 1) {
+      if (state.recent[i].path !== id) kept.push(state.recent[i]);
+    }
+    updateState({ recent: kept });
+    await safeEval('window.__pureline.nativeRecentRemoved()');
+  }
+
+  async function handleDraftSave(nameParam) {
+    var content = await pullDocumentNullable();
+    if (content === null) {
+      await safeEval('window.__pureline.nativeDraftSaved()');
+      return;
+    }
+    if (!content) {
+      removeDraftFile();
+      updateState({ draft: null });
+    } else {
+      try {
+        var dir = stateDir();
+        if (!localFm.fileExists(dir) && typeof localFm.createDirectory === 'function') {
+          localFm.createDirectory(dir, true);
+        }
+        localFm.writeString(draftFilePath(), content);
+        var state = readState();
+        var draftName = nameParam !== null && nameParam !== undefined
+          ? (nameParam ? nameParam : null)
+          : (activeName || state.fileName || null);
+        updateState({ draft: { name: draftName, updatedAt: Date.now() } });
+      } catch (err) {
+        /* best-effort recovery draft */
+      }
+    }
+    await safeEval('window.__pureline.nativeDraftSaved()');
+  }
+
+  async function handleDraftRead() {
+    var state = readState();
+    var draft = state.draft;
+    var path = draftFilePath();
+    if (!draft || !localFm.fileExists(path)) {
+      await safeEval('window.__pureline.nativeDraftEmpty()');
+      return;
+    }
+    var content = localFm.readString(path);
+    if (content == null || content.length === 0) {
+      removeDraftFile();
+      updateState({ draft: null });
+      await safeEval('window.__pureline.nativeDraftEmpty()');
+      return;
+    }
+    await safeEval(
+      'window.__pureline.nativeDraftMeta(' + jsString(draft.name || '') + ', ' + Number(draft.updatedAt || 0) + ')'
+    );
+    await pushDocument(draft.name || 'untitled.txt', String(content));
+  }
+
+  async function handleDraftClear() {
+    removeDraftFile();
+    updateState({ draft: null });
+    await safeEval('window.__pureline.nativeDraftCleared()');
   }
 
   async function promptSaveName(defaultName) {
@@ -328,17 +543,34 @@
     fm.writeString(nextPath, content);
     activePath = nextPath;
     activeName = nextName;
-    writeState(activeName);
+    updateState({ fileName: activeName });
+    touchRecent(activePath, activeName);
     await safeEval('window.__pureline.nativeSaved(' + jsString(activeName) + ', ' + Date.now() + ')');
   }
 
-  function runAction(type) {
+  function actionParam(url, key) {
+    var match = new RegExp('[?&]' + key + '=([^&#]*)').exec(String(url || ''));
+    if (!match) return null;
+    try {
+      return decodeURIComponent(match[1]);
+    } catch (err) {
+      return match[1];
+    }
+  }
+
+  function runAction(type, url) {
     chain = chain
       .then(function () {
         if (type === 'ready') return handleReady();
         if (type === 'open') return handleOpen();
         if (type === 'new') return handleNew();
         if (type === 'save' || type === 'saveAs') return handleSave(type);
+        if (type === 'recent-list') return handleRecentList();
+        if (type === 'recent-open') return handleRecentOpen(actionParam(url, 'id') || '');
+        if (type === 'recent-remove') return handleRecentRemove(actionParam(url, 'id') || '');
+        if (type === 'draft-save') return handleDraftSave(actionParam(url, 'name'));
+        if (type === 'draft-read') return handleDraftRead();
+        if (type === 'draft-clear') return handleDraftClear();
         return null;
       })
       .catch(function (err) {
@@ -352,7 +584,7 @@
     loaded = true;
     var pending = queue.slice();
     queue.length = 0;
-    for (var i = 0; i < pending.length; i += 1) runAction(pending[i]);
+    for (var i = 0; i < pending.length; i += 1) runAction(pending[i].type, pending[i].url);
   }
 
   function actionType(url) {
@@ -381,9 +613,13 @@
     var url = request && request.url ? String(request.url) : '';
     if (url.indexOf('pureline://') !== 0) return true;
     var type = actionType(url);
-    if (type === 'open' || type === 'save' || type === 'saveAs' || type === 'ready' || type === 'new') {
-      if (loaded) runAction(type);
-      else queue.push(type);
+    if (
+      type === 'open' || type === 'save' || type === 'saveAs' || type === 'ready' || type === 'new'
+      || type === 'recent-list' || type === 'recent-open' || type === 'recent-remove'
+      || type === 'draft-save' || type === 'draft-read' || type === 'draft-clear'
+    ) {
+      if (loaded) runAction(type, url);
+      else queue.push({ type: type, url: url });
     }
     return false;
   };

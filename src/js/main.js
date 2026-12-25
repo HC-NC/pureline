@@ -19,7 +19,10 @@ import { attachShortcuts } from './ui/shortcuts.js';
 import { applyModeClasses, toggleAudio, toggleFocus, toggleTypewriter } from './ui/modes.js';
 import { toggleTheme } from './ui/theme.js';
 import { installStorageBridge } from './storage/bridge.js';
-import { attachDocumentSession } from './storage/autosave.js';
+import { attachDocumentSession } from './storage/document-session.js';
+import { createDraftStore } from './storage/draft.js';
+import { attachRecent } from './storage/recent.js';
+import { confirmRecovery, confirmUnsaved } from './ui/dialog.js';
 import { TypingAudio } from './audio/TypingAudio.js';
 
 function boot() {
@@ -43,6 +46,14 @@ function boot() {
   };
 
   const bridge = installStorageBridge();
+  const recentStore = attachRecent({ bridge });
+  let draftStorage = null;
+  try {
+    draftStorage = window.localStorage;
+  } catch (err) {
+    draftStorage = null;
+  }
+  const draft = createDraftStore({ bridge, storage: draftStorage });
 
   const actions = {
     new: () => {},
@@ -76,10 +87,17 @@ function boot() {
   });
   if (topbar) topbar.setSaveState('new');
 
+  let session = null;
+  const recentUi = {
+    list: () => recentStore.list(),
+    open: (id) => (session ? session.openRecent(id) : null),
+    remove: (id) => recentStore.remove(id),
+  };
   const filesPanel = attachFilesPanel({
     container: document.getElementById('files-panel'),
     actions,
     close: () => drawer.close(),
+    recent: recentUi,
   });
   const settingsPanel = attachSettingsPanel({
     container: document.getElementById('settings-panel'),
@@ -99,9 +117,25 @@ function boot() {
 
   attachShortcuts({ actions, onEscape: () => drawer.close() });
 
-  let session = null;
   if (editor) {
-    session = attachDocumentSession({ editor, hud: topbar, bridge });
+    const promptUnsaved = (info) => {
+      drawer.close();
+      return confirmUnsaved(info);
+    };
+    const promptRecovery = (info) => {
+      drawer.close();
+      return confirmRecovery(info);
+    };
+    session = attachDocumentSession({
+      editor,
+      hud: topbar,
+      bridge,
+      draft,
+      recent: recentStore,
+      store,
+      promptUnsaved,
+      promptRecovery,
+    });
     actions.new = () => session.new();
     actions.open = () => session.open();
     actions.save = () => session.save();
@@ -119,10 +153,13 @@ function boot() {
     typewriter,
     bridge,
     session,
+    draft,
+    recent: recentStore,
     audio,
     store,
   });
 
+  recentStore.init();
   if (session) session.restore();
 
   document.documentElement.dataset.booted = 'true';

@@ -2,8 +2,8 @@
  * scriptable-adapter.js — page side of the Scriptable WebView bridge.
  *
  * Requests travel to the native launcher as navigations to a custom scheme
- * (pureline://action?type=open|save|saveAs|ready|new). The launcher cancels those
- * navigations in WebView.shouldAllowRequest and answers through:
+ * (pureline://action?type=...&...). The launcher cancels those navigations in
+ * WebView.shouldAllowRequest and answers through:
  *
  *   window.__pureline.pushBegin(name, length)   start a document push
  *   window.__pureline.pushChunk(offset, text)   chunk of the document
@@ -13,6 +13,12 @@
  *   window.__pureline.nativeSaveCanceled()      save dialog cancelled
  *   window.__pureline.nativeLoadEmpty()         no last file to restore
  *   window.__pureline.nativeSaved(name, time)   save finished
+ *   window.__pureline.nativeRecentList(json)    recent entries loaded
+ *   window.__pureline.nativeRecentRemoved()     recent entry removed
+ *   window.__pureline.nativeDraftMeta(name, t)  metadata for the next push
+ *   window.__pureline.nativeDraftSaved()        draft write finished
+ *   window.__pureline.nativeDraftCleared()      draft clear finished
+ *   window.__pureline.nativeDraftEmpty()        no draft to recover
  *   window.__pureline.nativeError(operation, message)
  *
  * The IPC handlers are installed as soon as the adapter is created so the
@@ -28,11 +34,11 @@ function ipcTarget() {
   return window.__pureline;
 }
 
-function signal(type) {
+function signal(action) {
   const frame = document.createElement('iframe');
   frame.setAttribute('aria-hidden', 'true');
   frame.style.display = 'none';
-  frame.src = ACTION_SCHEME + type;
+  frame.src = ACTION_SCHEME + action;
   const parent = document.body || document.documentElement;
   parent.appendChild(frame);
   window.setTimeout(() => {
@@ -40,9 +46,10 @@ function signal(type) {
   }, 60);
 }
 
-const waiters = { load: [], open: [], save: [] };
+const waiters = { load: [], open: [], save: [], recent: [], draft: [] };
 const pendingPush = [];
 let incoming = null;
+let pendingDraftMeta = null;
 
 function removePendingPush(entry) {
   const index = pendingPush.indexOf(entry);
@@ -74,7 +81,7 @@ function startRequest(kind, action) {
       reject(error);
     };
     waiters[kind].push(entry);
-    if (kind === 'open' || kind === 'load') pendingPush.push(entry);
+    if (kind === 'open' || kind === 'load' || action === 'draft-read') pendingPush.push(entry);
     signal(action);
   });
 }
@@ -98,14 +105,21 @@ function installIpc() {
   api.pushEnd = () => {
     if (!incoming) return;
     const doc = incoming;
+    const meta = pendingDraftMeta;
     incoming = null;
+    pendingDraftMeta = null;
     doc.parts.sort((a, b) => a.offset - b.offset);
     let content = '';
     for (const part of doc.parts) content += part.text;
     while (pendingPush.length > 0) {
       const entry = pendingPush.shift();
       if (!entry.done) {
-        entry.resolve({ name: doc.name || 'untitled.txt', content });
+        entry.resolve({
+          name: doc.name || (meta && meta.name) || 'untitled.txt',
+          content,
+          updatedAt: meta ? meta.updatedAt : 0,
+          draftName: meta ? meta.name : null,
+        });
         break;
       }
     }
@@ -135,9 +149,52 @@ function installIpc() {
     });
   };
 
+  api.nativeRecentList = (json) => {
+    const entry = takeWaiter('recent');
+    if (!entry) return;
+    let list = [];
+    try {
+      list = JSON.parse(json);
+    } catch (err) {
+      list = [];
+    }
+    entry.resolve(Array.isArray(list) ? list : []);
+  };
+
+  api.nativeRecentRemoved = () => {
+    const entry = takeWaiter('recent');
+    if (entry) entry.resolve(true);
+  };
+
+  api.nativeDraftMeta = (name, updatedAt) => {
+    pendingDraftMeta = {
+      name: String(name == null ? '' : name),
+      updatedAt: Number(updatedAt) || 0,
+    };
+  };
+
+  api.nativeDraftSaved = () => {
+    const entry = takeWaiter('draft');
+    if (entry) entry.resolve(true);
+  };
+
+  api.nativeDraftCleared = () => {
+    const entry = takeWaiter('draft');
+    if (entry) entry.resolve(true);
+  };
+
+  api.nativeDraftEmpty = () => {
+    const entry = takeWaiter('draft');
+    if (entry) entry.resolve(null);
+  };
+
   api.nativeError = (operation, message) => {
     const op = String(operation || 'save');
-    const kind = op === 'open' ? 'open' : op === 'load' || op === 'ready' ? 'load' : 'save';
+    let kind = 'save';
+    if (op === 'open' || op === 'recent-open') kind = 'open';
+    else if (op === 'load' || op === 'ready') kind = 'load';
+    else if (op === 'recent-list' || op === 'recent-remove') kind = 'recent';
+    else if (op.indexOf('draft') === 0) kind = 'draft';
     const entry = takeWaiter(kind);
     if (entry) entry.reject(storageError(`native-${op}`, message || 'Native storage error'));
   };
@@ -165,6 +222,67 @@ export function createScriptableAdapter() {
     detach() {
       signal('new');
       return Promise.resolve(true);
+    },
+
+    async listRecent() {
+      try {
+        const result = await startRequest('recent', 'recent-list');
+        return Array.isArray(result) ? result : [];
+      } catch (err) {
+        return [];
+      }
+    },
+
+    async openRecent(id) {
+      try {
+        const result = await startRequest('open', `recent-open&id=${encodeURIComponent(String(id))}`);
+        if (!result) return { error: 'unavailable', message: 'The file is no longer available.' };
+        return { name: result.name, content: result.content };
+      } catch (err) {
+        return {
+          error: 'unavailable',
+          message: err && err.message ? err.message : String(err),
+        };
+      }
+    },
+
+    async removeRecent(id) {
+      try {
+        await startRequest('recent', `recent-remove&id=${encodeURIComponent(String(id))}`);
+      } catch (err) {
+        /* removing a stale entry is best-effort */
+      }
+    },
+
+    async readDraft() {
+      try {
+        const result = await startRequest('draft', 'draft-read');
+        if (!result) return null;
+        return {
+          name: result.draftName || null,
+          content: result.content == null ? '' : result.content,
+          updatedAt: result.updatedAt || 0,
+        };
+      } catch (err) {
+        return null;
+      }
+    },
+
+    async writeDraft(draft) {
+      const name = draft && draft.name ? draft.name : '';
+      try {
+        await startRequest('draft', `draft-save&name=${encodeURIComponent(String(name))}`);
+      } catch (err) {
+        /* best-effort */
+      }
+    },
+
+    async clearDraft() {
+      try {
+        await startRequest('draft', 'draft-clear');
+      } catch (err) {
+        /* best-effort */
+      }
     },
   };
 }
