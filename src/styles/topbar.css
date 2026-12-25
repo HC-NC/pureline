@@ -24,19 +24,12 @@
   line-height: 1.4;
   -webkit-backdrop-filter: blur(14px) saturate(1.2);
   backdrop-filter: blur(14px) saturate(1.2);
-  opacity: 0.45;
   transition: opacity var(--dur) var(--ease);
 }
 
-.topbar[data-typing="true"] {
-  opacity: 0.25;
-}
-
-.topbar:hover,
-.topbar:focus-within {
-  opacity: 1;
-}
-
+/* While typing, only the side triggers fade away. The centred filename and
+   save dot stay visible at a subtle resting opacity. Triggers keep their
+   pointer events so a single tap on the corner opens the drawer. */
 .topbar__trigger {
   padding: 0.35rem 0.5rem;
   border-radius: 6px;
@@ -45,7 +38,17 @@
   letter-spacing: 0.01em;
   transition:
     color var(--dur) var(--ease),
-    background-color var(--dur) var(--ease);
+    background-color var(--dur) var(--ease),
+    opacity var(--dur) var(--ease);
+}
+
+.topbar[data-typing="true"] .topbar__trigger {
+  opacity: 0;
+}
+
+.topbar[data-typing="true"]:hover .topbar__trigger,
+.topbar[data-typing="true"]:focus-within .topbar__trigger {
+  opacity: 1;
 }
 
 .topbar__trigger--left {
@@ -74,6 +77,13 @@
   gap: 0.45rem;
   min-width: 0;
   max-width: min(56vw, 640px);
+  opacity: 0.55;
+  transition: opacity var(--dur) var(--ease);
+}
+
+.topbar:hover .topbar__doc,
+.topbar:focus-within .topbar__doc {
+  opacity: 1;
 }
 
 .topbar__name {
@@ -141,6 +151,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .topbar,
+  .topbar__doc,
   .topbar__trigger,
   .topbar__dot {
     transition: none;

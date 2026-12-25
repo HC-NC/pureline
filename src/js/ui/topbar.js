@@ -25,6 +25,15 @@ export function attachTopbar({ onToggle } = {}) {
   const triggers = Array.from(bar.querySelectorAll('[data-drawer]'));
   const editor = document.getElementById('editor');
   let typingTimer = 0;
+  const listeners = new AbortController();
+
+  function reveal() {
+    if (typingTimer) {
+      window.clearTimeout(typingTimer);
+      typingTimer = 0;
+    }
+    bar.dataset.typing = 'false';
+  }
 
   function onInput() {
     bar.dataset.typing = 'true';
@@ -34,6 +43,13 @@ export function attachTopbar({ onToggle } = {}) {
       bar.dataset.typing = 'false';
     }, TYPING_DIM_MS);
   }
+
+  const onRevealPointer = () => {
+    if (bar.dataset.typing === 'true') reveal();
+  };
+  const onRevealKey = (event) => {
+    if (event.key === 'Escape') reveal();
+  };
 
   function onClick(event) {
     const trigger = event.target && event.target.closest ? event.target.closest('[data-drawer]') : null;
@@ -45,6 +61,9 @@ export function attachTopbar({ onToggle } = {}) {
 
   if (editor) editor.addEventListener('input', onInput);
   bar.addEventListener('click', onClick);
+  window.addEventListener('pointerdown', onRevealPointer, { signal: listeners.signal });
+  window.addEventListener('pointermove', onRevealPointer, { passive: true, signal: listeners.signal });
+  window.addEventListener('keydown', onRevealKey, { signal: listeners.signal });
 
   for (const trigger of triggers) trigger.setAttribute('aria-expanded', 'false');
 
@@ -52,6 +71,7 @@ export function attachTopbar({ onToggle } = {}) {
     for (const trigger of triggers) {
       trigger.setAttribute('aria-expanded', trigger.dataset.drawer === side ? 'true' : 'false');
     }
+    if (side != null) reveal();
   });
 
   return {
@@ -72,6 +92,7 @@ export function attachTopbar({ onToggle } = {}) {
     destroy() {
       if (typingTimer) window.clearTimeout(typingTimer);
       if (editor) editor.removeEventListener('input', onInput);
+      listeners.abort();
       bar.removeEventListener('click', onClick);
       offDrawer();
     },
