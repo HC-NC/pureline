@@ -27,6 +27,16 @@ function boot() {
   const article = document.getElementById('editor');
   const scroller = document.getElementById('scroller');
   const editor = article ? new Editor(article) : null;
+
+  // Shared debug/IPC surface. The Scriptable adapter attaches push/pull
+  // handlers here while the bridge is installed.
+  const pureline = (window.__pureline = window.__pureline || {});
+  pureline.pull = () => (editor ? editor.getText() : '');
+  pureline.getText = () => (editor ? editor.getText() : '');
+  pureline.setText = (text) => {
+    if (editor) editor.setText(String(text == null ? '' : text));
+  };
+
   const bridge = installStorageBridge();
 
   const actions = {
@@ -53,21 +63,18 @@ function boot() {
     session = attachDocumentSession({ editor, hud, bridge });
     actions.open = () => session.open();
     actions.save = () => session.save();
-    session.restore();
   }
 
-  window.__pureline = {
+  Object.assign(pureline, {
     editor,
     hud,
     actions,
     typewriter,
     bridge,
     session,
-    getText: () => (editor ? editor.getText() : ''),
-    setText: (text) => {
-      if (editor) editor.setText(String(text == null ? '' : text));
-    },
-  };
+  });
+
+  if (session) session.restore();
 
   document.documentElement.dataset.booted = 'true';
 }

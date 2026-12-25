@@ -11,15 +11,23 @@
 
 import { isStorageBridge } from './contract.js';
 import { createMemoryAdapter } from './memory-adapter.js';
+import { createScriptableAdapter } from './scriptable-adapter.js';
 import { createWebFsAdapter } from '../../../adapters/web-fs.js';
 
 export function supportsFileSystemAccess() {
   return typeof window.showOpenFilePicker === 'function' && typeof window.showSaveFilePicker === 'function';
 }
 
+export function isScriptableHost() {
+  return window.__purelineHost === 'scriptable';
+}
+
 export function installStorageBridge() {
   if (isStorageBridge(window.StorageBridge)) return window.StorageBridge;
-  const adapter = supportsFileSystemAccess() ? createWebFsAdapter() : createMemoryAdapter();
+  let adapter;
+  if (isScriptableHost()) adapter = createScriptableAdapter();
+  else if (supportsFileSystemAccess()) adapter = createWebFsAdapter();
+  else adapter = createMemoryAdapter();
   window.StorageBridge = adapter;
   return adapter;
 }
