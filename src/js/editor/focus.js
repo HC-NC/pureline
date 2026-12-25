@@ -24,13 +24,23 @@ export function attachFocus(article) {
     if (active) active.classList.add('is-active');
   }
 
-  function sync() {
-    frame = 0;
+  /** Deterministically resolves the paragraph that should be active. */
+  function resolveActive() {
     const sel = window.getSelection();
     if (sel && sel.rangeCount > 0 && sel.anchorNode && article.contains(sel.anchorNode)) {
       const p = ownerParagraph(article, sel.anchorNode);
-      if (p) mark(p);
+      if (p) return p;
     }
+    // Focus left the editor: keep the last active paragraph if it still exists.
+    if (active && active.isConnected && active.parentElement === article) return active;
+    const caret = getCaretInfo(article);
+    if (caret && caret.paragraph && caret.paragraph.parentElement === article) return caret.paragraph;
+    return getParagraphs(article)[0] || null;
+  }
+
+  function sync() {
+    frame = 0;
+    mark(resolveActive());
   }
 
   function schedule() {
@@ -39,23 +49,12 @@ export function attachFocus(article) {
   }
 
   function reset() {
-    const caret = getCaretInfo(article);
-    const paragraphs = getParagraphs(article);
-    mark(caret && caret.paragraph ? caret.paragraph : paragraphs[0] || null);
+    mark(resolveActive());
   }
 
   const offs = [
     () => document.removeEventListener('selectionchange', schedule),
-    emitter.on('editor:change', () => {
-      // Structural edits may replace/merge the active paragraph; if so, move
-      // the class to the paragraph now holding the caret. Otherwise leave it
-      // untouched (no class churn on ordinary typing).
-      if (active && (!active.isConnected || active.parentElement !== article)) {
-        const caret = getCaretInfo(article);
-        mark(caret && caret.paragraph ? caret.paragraph : getParagraphs(article)[0] || null);
-      }
-      schedule();
-    }),
+    emitter.on('editor:change', schedule),
     emitter.on('editor:load', () => {
       mark(null);
       reset();
@@ -64,11 +63,13 @@ export function attachFocus(article) {
 
   document.addEventListener('selectionchange', schedule);
   article.addEventListener('focusin', schedule);
+  article.addEventListener('input', schedule);
   reset();
 
   return () => {
     if (frame) window.cancelAnimationFrame(frame);
     article.removeEventListener('focusin', schedule);
+    article.removeEventListener('input', schedule);
     for (const off of offs) off();
     if (active) active.classList.remove('is-active');
     active = null;
