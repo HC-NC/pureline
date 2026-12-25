@@ -90,8 +90,15 @@
   transition: none;
 }
 
+.drawer > div {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+}
+
 .drawer__body {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   gap: 1.1rem;
   padding: 0.85rem 1rem 1.5rem;
@@ -208,7 +215,7 @@
   list-style: none;
 }
 
-.files-update {
+.version-footer {
   margin-top: auto;
   padding-top: 1rem;
   color: var(--ink-faint);
@@ -216,18 +223,18 @@
   font-size: 0.75rem;
 }
 
-.files-update__row {
+.version-footer__row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 0.5rem;
 }
 
-.files-update__brand {
+.version-footer__brand {
   font-variant-numeric: tabular-nums;
 }
 
-.files-update__check {
+.version-footer__check {
   padding: 0;
   color: var(--ink-soft);
   font: inherit;
@@ -235,24 +242,24 @@
   text-underline-offset: 2px;
 }
 
-.files-update__check:hover,
-.files-update__check:focus-visible {
+.version-footer__check:hover,
+.version-footer__check:focus-visible {
   color: var(--accent);
   outline: none;
 }
 
-.files-update__check:disabled {
+.version-footer__check:disabled {
   cursor: default;
   opacity: 0.5;
 }
 
-.files-update__status {
+.version-footer__status {
   min-height: 1em;
   margin: 0.35rem 0 0;
   color: var(--ink-faint);
 }
 
-.files-update__link {
+.version-footer__link {
   color: var(--accent);
   text-decoration: underline;
   text-underline-offset: 2px;

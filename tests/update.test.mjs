@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { compareVersions } from '../src/js/ui/files-panel.js';
+import { compareVersions } from '../src/js/ui/version-footer.js';
 
 test('version comparison handles leading v, missing parts and numeric ordering', () => {
   assert.equal(compareVersions('v1.0.0', '1.0.0'), 0);
