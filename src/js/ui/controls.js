@@ -140,25 +140,32 @@ export function selectRow({ label, options = [], value, onChange }) {
   const { row, label: labelEl, id } = labelledRow(label, 'select');
   const select = el('select', 'setting__select');
   select.setAttribute('aria-labelledby', id);
-  for (const option of options) {
-    const node = el('option', null, option.label);
-    node.value = String(option.value);
-    select.append(node);
+  let current = value;
+
+  function setOptions(nextOptions) {
+    select.textContent = '';
+    for (const option of nextOptions) {
+      const node = el('option', null, option.label);
+      node.value = String(option.value);
+      select.append(node);
+    }
+    set(current);
   }
 
   function set(next) {
-    const wanted = String(next);
-    select.value = wanted;
-    if (select.value !== wanted && select.options.length > 0) select.selectedIndex = 0;
+    current = String(next);
+    select.value = current;
+    if (select.value !== current && select.options.length > 0) select.selectedIndex = 0;
   }
 
   select.addEventListener('change', () => {
+    current = select.value;
     if (typeof onChange === 'function') onChange(select.value);
   });
 
-  set(value);
+  setOptions(options);
   row.append(labelEl, select);
-  return { el: row, set };
+  return { el: row, set, setOptions };
 }
 
 export function segmentedRow({ label, options = [], value, onChange }) {

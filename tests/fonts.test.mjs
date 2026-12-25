@@ -22,3 +22,13 @@ test('fontStack resolves known ids and falls back to the default stack', () => {
   assert.equal(fontStack('missing-font'), fontStack(DEFAULT_FONT_ID));
   assert.equal(fontStack(undefined), fontStack(DEFAULT_FONT_ID));
 });
+
+test('custom and installed local families are accepted and quoted', () => {
+  assert.equal(isFontId('custom'), true);
+  assert.equal(isFontId('local:New York'), true);
+  assert.equal(isFontId('local:'), false);
+  assert.equal(isFontId('local:bad;name'), false);
+  assert.ok(fontStack('custom', 'New York').startsWith('"New York", '));
+  assert.equal(fontStack('custom', ''), fontStack(DEFAULT_FONT_ID));
+  assert.ok(fontStack('local:Iowan Old Style').startsWith('"Iowan Old Style", '));
+});

@@ -5,7 +5,8 @@
  *
  * Config shape (pureline.config.v1):
  *   theme           'auto' | 'light' | 'dark'
- *   fontFamily      id from core/fonts.js (default 'system-serif')
+ *   fontFamily      id from core/fonts.js, 'custom' or 'local:<family>' (default 'system-serif')
+ *   customFont      custom CSS font-family name used when fontFamily is 'custom'
  *   pGap            CSS length (default '0.25em')
  *   pIndent         CSS length (default '1.5em', first-line indent on every paragraph)
  *   fontSize        number, px
@@ -22,13 +23,14 @@
  */
 
 import { emitter } from './emitter.js';
-import { DEFAULT_FONT_ID, fontStack, isFontId } from './fonts.js';
+import { DEFAULT_FONT_ID, fontStack, sanitizeCustomFont, sanitizeFontFamily } from './fonts.js';
 
 export const STORAGE_KEY = 'pureline.config.v1';
 
 export const DEFAULT_CONFIG = Object.freeze({
   theme: 'auto',
   fontFamily: DEFAULT_FONT_ID,
+  customFont: '',
   pGap: '0.25em',
   pIndent: '1.5em',
   fontSize: 19,
@@ -94,7 +96,9 @@ export function sanitizeConfig(raw) {
   const out = { ...DEFAULT_CONFIG };
   if (!raw || typeof raw !== 'object') return out;
   if (THEMES.has(raw.theme)) out.theme = raw.theme;
-  if (isFontId(raw.fontFamily)) out.fontFamily = raw.fontFamily;
+  const fontFamily = sanitizeFontFamily(raw.fontFamily);
+  if (fontFamily) out.fontFamily = fontFamily;
+  out.customFont = sanitizeCustomFont(raw.customFont);
   out.pGap = sanitizeLength(raw.pGap, 'pGap');
   out.pIndent = sanitizeLength(raw.pIndent, 'pIndent');
   for (const key of Object.keys(RANGES)) {
@@ -144,7 +148,7 @@ export function applyConfig(next = config) {
   const root = document.documentElement;
   const resolved = resolveTheme(next.theme);
   root.dataset.theme = resolved;
-  root.style.setProperty('--font-editor', fontStack(next.fontFamily));
+  root.style.setProperty('--font-editor', fontStack(next.fontFamily, next.customFont));
   root.style.setProperty('--p-gap', next.pGap);
   root.style.setProperty('--p-indent', next.pIndent);
   root.style.setProperty('--font-size', `${next.fontSize}px`);

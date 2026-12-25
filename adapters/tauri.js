@@ -19,7 +19,10 @@ import { normalizeRecent, upsertRecent } from '../src/js/storage/recent.js';
 
 const STATE_FILE = 'pureline-state.json';
 const DRAFT_FILE = 'pureline-draft.json';
-const PICKER_TYPES = [{ name: 'Plain text', extensions: ['txt'] }];
+const PICKER_TYPES = [
+  { name: 'Plain text', extensions: ['txt', 'text'] },
+  { name: 'All files', extensions: ['*'] },
+];
 const APPDATA = { baseDir: 'AppData' };
 
 function tauriInvoke() {

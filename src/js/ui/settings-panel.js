@@ -7,10 +7,14 @@
 
 import { emitter } from '../core/emitter.js';
 import { store } from '../core/store.js';
-import { FONT_FAMILIES } from '../core/fonts.js';
+import { FONT_FAMILIES, LOCAL_FONT_PREFIX, sanitizeCustomFont } from '../core/fonts.js';
 import { numberRow, segmentedRow, selectRow, toggleRow } from './controls.js';
 
-const FONT_OPTIONS = FONT_FAMILIES.map((font) => ({ value: font.id, label: font.label }));
+const BASE_FONT_OPTIONS = FONT_FAMILIES.map((font) => ({ value: font.id, label: font.label }));
+
+function sortFontOptions(options) {
+  return options.slice().sort((a, b) => a.label.localeCompare(b.label, undefined, { sensitivity: 'base' }));
+}
 
 function parseEm(value, fallback) {
   const numeric = parseFloat(value);
@@ -30,9 +34,70 @@ export function attachSettingsPanel({ container }) {
 
   const fontRow = selectRow({
     label: 'Font family',
-    options: FONT_OPTIONS,
+    options: sortFontOptions(BASE_FONT_OPTIONS),
     onChange: (value) => store.set({ fontFamily: value }),
   });
+
+  // Optional custom font name for iOS/Safari where installed fonts cannot be
+  // enumerated. Entering a name selects it immediately.
+  const customFontRow = (() => {
+    const row = document.createElement('div');
+    row.className = 'setting setting--text';
+    const label = document.createElement('span');
+    label.className = 'setting__label';
+    label.textContent = 'Custom font name';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'setting__input';
+    input.placeholder = 'e.g. New York';
+    input.setAttribute('aria-label', 'Custom font name');
+    input.addEventListener('change', () => {
+      const name = sanitizeCustomFont(input.value);
+      input.value = name;
+      if (name) {
+        store.set({ fontFamily: 'custom', customFont: name });
+      } else {
+        const config = store.get();
+        if (config.fontFamily === 'custom') store.set({ fontFamily: 'system-serif', customFont: '' });
+        else store.set({ customFont: '' });
+      }
+    });
+    row.append(label, input);
+    return {
+      el: row,
+      set(value) {
+        const name = sanitizeCustomFont(value);
+        if (document.activeElement !== input) input.value = name;
+      },
+    };
+  })();
+
+  // Desktop Chromium/Tauri: discover installed families on demand, the first
+  // time the font selector is opened (queryLocalFonts prompts for permission).
+  let localFontsRequested = false;
+  async function loadInstalledFonts() {
+    if (localFontsRequested || typeof window.queryLocalFonts !== 'function') return;
+    localFontsRequested = true;
+    try {
+      const fonts = await window.queryLocalFonts();
+      const families = Array.from(new Set(
+        (fonts || [])
+          .map((font) => sanitizeCustomFont(font && font.family))
+          .filter(Boolean)
+      ));
+      if (families.length === 0) return;
+      const installed = families.map((family) => ({ value: `${LOCAL_FONT_PREFIX}${family}`, label: family }));
+      fontRow.setOptions(sortFontOptions([...BASE_FONT_OPTIONS, ...installed]));
+      fontRow.set(store.get().fontFamily);
+    } catch (err) {
+      localFontsRequested = false; // permission dismissed: allow retry next open
+    }
+  }
+  const fontSelect = fontRow.el.querySelector('select');
+  if (fontSelect) {
+    fontSelect.addEventListener('pointerdown', loadInstalledFonts);
+    fontSelect.addEventListener('focus', loadInstalledFonts);
+  }
   const sizeRow = numberRow({
     label: 'Font size',
     min: 12,
@@ -150,7 +215,7 @@ export function attachSettingsPanel({ container }) {
     body.append(section);
   }
 
-  addGroup('Typography', [fontRow, sizeRow, lineHeightRow], true);
+  addGroup('Typography', [fontRow, customFontRow, sizeRow, lineHeightRow], true);
   addGroup('Paragraphs & Spacing', [indentRow, gapRow]);
   addGroup('Page Margins', [marginRow]);
   addGroup('Modes & Appearance', [themeRow, typewriterRow, focusRow, dimRow]);
@@ -158,6 +223,7 @@ export function attachSettingsPanel({ container }) {
 
   function sync(config = store.get()) {
     fontRow.set(config.fontFamily);
+    customFontRow.set(config.customFont);
     sizeRow.set(config.fontSize);
     lineHeightRow.set(config.lineHeight);
     marginRow.set(config.sideMargin);

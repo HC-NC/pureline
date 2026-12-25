@@ -383,6 +383,22 @@
   outline-offset: 1px;
 }
 
+.setting__input {
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+}
+
+.setting__input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .switch {
   position: relative;
   flex: none;

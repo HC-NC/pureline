@@ -17,7 +17,12 @@ const DB_VERSION = 2;
 const HANDLE_STORE = 'handles';
 const RECENT_STORE = 'recent';
 const LAST_FILE_KEY = 'lastFile';
-const PICKER_TYPES = [{ description: 'Plain text', accept: { 'text/plain': ['.txt'] } }];
+// The File System Access API rejects '*' extensions; setting
+// excludeAcceptAllOption: false on open already offers a native "All files"
+// entry, and save dialogs fall back to the user's chosen extension.
+const PICKER_TYPES = [
+  { description: 'Plain text', accept: { 'text/plain': ['.txt', '.text'] } },
+];
 
 function openDb() {
   return new Promise((resolve, reject) => {
