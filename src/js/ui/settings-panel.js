@@ -1,13 +1,14 @@
 /**
- * settings-panel.js — grouped Typography and Appearance & Modes controls.
- * Writes directly to the persisted store; the config/theme events keep every
- * control in sync when shortcuts or other UI change a value.
+ * settings-panel.js — collapsible accordion of settings controls grouped by
+ * topic. Writes directly to the persisted store; the config/theme events keep
+ * every control in sync when shortcuts or other UI change a value. Section
+ * open/closed state is ephemeral (Typography open by default).
  */
 
 import { emitter } from '../core/emitter.js';
 import { store } from '../core/store.js';
 import { FONT_FAMILIES } from '../core/fonts.js';
-import { rangeRow, segmentedRow, selectRow, toggleRow } from './controls.js';
+import { numberRow, segmentedRow, selectRow, toggleRow } from './controls.js';
 
 const FONT_OPTIONS = FONT_FAMILIES.map((font) => ({ value: font.id, label: font.label }));
 
@@ -49,44 +50,51 @@ export function attachSettingsPanel({ container }) {
     options: FONT_OPTIONS,
     onChange: (value) => store.set({ fontFamily: value }),
   });
-  const sizeRow = rangeRow({
+  const sizeRow = numberRow({
     label: 'Font size',
-    min: 15,
-    max: 28,
+    min: 12,
+    max: 36,
     step: 1,
-    format: (v) => `${v}px`,
+    unit: 'px',
     onChange: (value) => store.set({ fontSize: value }),
   });
-  const lineHeightRow = rangeRow({
+  const lineHeightRow = numberRow({
     label: 'Line height',
-    min: 1.2,
-    max: 2.2,
-    step: 0.01,
-    format: (v) => v.toFixed(2),
+    min: 1,
+    max: 2.5,
+    step: 0.05,
     onChange: (value) => store.set({ lineHeight: value }),
   });
-  const marginRow = rangeRow({
+  const marginRow = numberRow({
     label: 'Side margins',
-    min: 2,
-    max: 16,
-    step: 0.5,
-    format: (v) => `${v}vw`,
+    min: 0,
+    max: 25,
+    step: 1,
+    unit: 'vw',
     onChange: (value) => store.set({ sideMargin: value }),
   });
-  const indentRow = rangeRow({
+  const paddingRow = numberRow({
+    label: 'Top padding',
+    min: 12,
+    max: 120,
+    step: 4,
+    unit: 'px',
+    onChange: (value) => store.set({ topPadding: value }),
+  });
+  const indentRow = numberRow({
     label: 'Paragraph indent',
     min: 0,
-    max: 4,
-    step: 0.1,
-    format: (v) => `${v}em`,
+    max: 5,
+    step: 0.25,
+    unit: 'em',
     onChange: (value) => store.set({ pIndent: `${value}em` }),
   });
-  const gapRow = rangeRow({
+  const gapRow = numberRow({
     label: 'Paragraph spacing',
     min: 0,
-    max: 2,
-    step: 0.05,
-    format: (v) => `${v}em`,
+    max: 3,
+    step: 0.1,
+    unit: 'em',
     onChange: (value) => store.set({ pGap: `${value}em` }),
   });
   const spellcheckRow = toggleRow({
@@ -114,13 +122,13 @@ export function attachSettingsPanel({ container }) {
     ],
     onChange: (value) => store.set({ focusUnit: value }),
   });
-  const dimRow = rangeRow({
+  const dimRow = numberRow({
     label: 'Dimming opacity',
-    min: 0.1,
-    max: 0.8,
-    step: 0.02,
-    format: (v) => `${Math.round(v * 100)}%`,
-    onChange: (value) => store.set({ dim: value }),
+    min: 10,
+    max: 90,
+    step: 5,
+    unit: '%',
+    onChange: (value) => store.set({ dim: value / 100 }),
   });
   const smartRow = toggleRow({
     label: 'Smart typography',
@@ -134,52 +142,62 @@ export function attachSettingsPanel({ container }) {
     label: 'Typing audio',
     onChange: (checked) => store.set({ muted: !checked }),
   });
+  const statusRow = toggleRow({
+    label: 'Status bar',
+    onChange: (checked) => store.set({ statusBar: checked }),
+  });
 
-  function addGroup(title, rows) {
+  function addGroup(title, rows, open = false) {
     const section = document.createElement('section');
     section.className = 'settings-group';
-    const heading = document.createElement('h3');
-    heading.className = 'settings-group__title';
-    heading.textContent = title;
-    section.append(heading);
-    for (const row of rows) section.append(row.el);
+    const heading = document.createElement('button');
+    heading.type = 'button';
+    heading.className = 'settings-group__toggle';
+    heading.setAttribute('aria-expanded', open ? 'true' : 'false');
+    const label = document.createElement('span');
+    label.className = 'settings-group__title';
+    label.textContent = title;
+    const chevron = document.createElement('span');
+    chevron.className = 'settings-group__chevron';
+    chevron.setAttribute('aria-hidden', 'true');
+    chevron.textContent = '\u25b8';
+    heading.append(label, chevron);
+    const panel = document.createElement('div');
+    panel.className = 'settings-group__body';
+    panel.hidden = !open;
+    heading.addEventListener('click', () => {
+      const next = heading.getAttribute('aria-expanded') !== 'true';
+      heading.setAttribute('aria-expanded', next ? 'true' : 'false');
+      panel.hidden = !next;
+    });
+    for (const row of rows) panel.append(row.el);
+    section.append(heading, panel);
     body.append(section);
   }
 
-  addGroup('Typography', [
-    fontRow,
-    sizeRow,
-    lineHeightRow,
-    marginRow,
-    indentRow,
-    gapRow,
-    spellcheckRow,
-  ]);
-  addGroup('Appearance & Modes', [
-    themeRow,
-    typewriterRow,
-    focusRow,
-    dimRow,
-    smartRow,
-    autosaveRow,
-    audioRow,
-  ]);
+  addGroup('Typography', [fontRow, sizeRow, lineHeightRow], true);
+  addGroup('Paragraphs & Spacing', [indentRow, gapRow]);
+  addGroup('Page Margins', [marginRow, paddingRow]);
+  addGroup('Modes & Appearance', [themeRow, typewriterRow, focusRow, dimRow]);
+  addGroup('Behavior & Audio', [spellcheckRow, smartRow, autosaveRow, audioRow, statusRow]);
 
   function sync(config = store.get()) {
     fontRow.set(config.fontFamily);
     sizeRow.set(config.fontSize);
     lineHeightRow.set(config.lineHeight);
     marginRow.set(config.sideMargin);
+    paddingRow.set(config.topPadding);
     indentRow.set(parseEm(config.pIndent, 1.5));
     gapRow.set(parseEm(config.pGap, 0.25));
     spellcheckRow.set(Boolean(config.spellcheck));
     themeRow.set(resolvedTheme());
     typewriterRow.set(Boolean(config.typewriter));
     focusRow.set(config.focusUnit === 'off' ? 'off' : 'paragraph');
-    dimRow.set(config.dim);
+    dimRow.set(Math.round(config.dim * 100));
     smartRow.set(Boolean(config.smartTypography));
     autosaveRow.set(Boolean(config.autosave));
     audioRow.set(!config.muted);
+    statusRow.set(Boolean(config.statusBar));
   }
 
   sync();

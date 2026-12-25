@@ -20,17 +20,26 @@ test('missing or invalid input resolves to a complete default config', () => {
 });
 
 test('numeric ranges are clamped on both ends', () => {
-  const low = sanitizeConfig({ fontSize: 1, lineHeight: 0, sideMargin: 0, dim: 0 });
-  assert.equal(low.fontSize, 15);
-  assert.equal(low.lineHeight, 1.2);
-  assert.equal(low.sideMargin, 2);
+  const low = sanitizeConfig({ fontSize: 1, lineHeight: 0, sideMargin: -5, topPadding: 0, dim: 0 });
+  assert.equal(low.fontSize, 12);
+  assert.equal(low.lineHeight, 1.0);
+  assert.equal(low.sideMargin, 0);
+  assert.equal(low.topPadding, 12);
   assert.equal(low.dim, 0.1);
 
-  const high = sanitizeConfig({ fontSize: 100, lineHeight: 9, sideMargin: 99, dim: 5 });
-  assert.equal(high.fontSize, 28);
-  assert.equal(high.lineHeight, 2.2);
-  assert.equal(high.sideMargin, 16);
-  assert.equal(high.dim, 0.8);
+  const high = sanitizeConfig({ fontSize: 100, lineHeight: 9, sideMargin: 99, topPadding: 999, dim: 5 });
+  assert.equal(high.fontSize, 36);
+  assert.equal(high.lineHeight, 2.5);
+  assert.equal(high.sideMargin, 25);
+  assert.equal(high.topPadding, 120);
+  assert.equal(high.dim, 0.9);
+});
+
+test('statusBar defaults to true and only accepts booleans', () => {
+  assert.equal(DEFAULT_CONFIG.statusBar, true);
+  assert.equal(DEFAULT_CONFIG.topPadding, 24);
+  assert.equal(sanitizeConfig({ statusBar: false }).statusBar, false);
+  assert.equal(sanitizeConfig({ statusBar: 'yes' }).statusBar, true);
 });
 
 test('valid values are preserved and legacy columnWidth is dropped', () => {
@@ -71,6 +80,6 @@ test('boolean settings only accept booleans', () => {
 
 test('paragraph lengths keep their legacy clamping', () => {
   const config = sanitizeConfig({ pGap: 10, pIndent: '8em' });
-  assert.equal(config.pGap, '2em');
-  assert.equal(config.pIndent, '4em');
+  assert.equal(config.pGap, '3em');
+  assert.equal(config.pIndent, '5em');
 });

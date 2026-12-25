@@ -9,15 +9,17 @@
  *   pGap            CSS length (default '0.25em')
  *   pIndent         CSS length (default '1.5em', first-line indent on every paragraph)
  *   fontSize        number, px
- *   lineHeight      number, 1.2..2.2
- *   sideMargin      number, 2..16 vw
- *   dim             number, 0..1 (opacity of inactive paragraphs in focus mode)
+ *   lineHeight      number, 1.0..2.5
+ *   sideMargin      number, 0..25 vw
+ *   topPadding      number, 12..120 px (normal-mode top offset)
+ *   dim             number, 0.1..0.9 (opacity of inactive paragraphs in focus mode)
  *   focusUnit       'paragraph' | 'sentence' | 'off'  (sentence reserved; v1 implements paragraph)
  *   typewriter      boolean
  *   muted           boolean
  *   spellcheck      boolean (default false)
  *   smartTypography boolean (default true)
  *   autosave        boolean (default true; bound files only)
+ *   statusBar       boolean (default true)
  */
 
 import { emitter } from './emitter.js';
@@ -33,6 +35,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   fontSize: 19,
   lineHeight: 1.62,
   sideMargin: 6,
+  topPadding: 24,
   dim: 0.28,
   focusUnit: 'off',
   typewriter: false,
@@ -40,21 +43,23 @@ export const DEFAULT_CONFIG = Object.freeze({
   spellcheck: false,
   smartTypography: true,
   autosave: true,
+  statusBar: true,
 });
 
 const LENGTH_LIMITS = {
-  pGap: { em: 2 },
-  pIndent: { em: 4 },
+  pGap: { em: 3 },
+  pIndent: { em: 5 },
 };
 
 const RANGES = {
-  fontSize: [15, 28],
-  lineHeight: [1.2, 2.2],
-  sideMargin: [2, 16],
-  dim: [0.1, 0.8],
+  fontSize: [12, 36],
+  lineHeight: [1.0, 2.5],
+  sideMargin: [0, 25],
+  topPadding: [12, 120],
+  dim: [0.1, 0.9],
 };
 
-const BOOLEAN_KEYS = ['typewriter', 'muted', 'spellcheck', 'smartTypography', 'autosave'];
+const BOOLEAN_KEYS = ['typewriter', 'muted', 'spellcheck', 'smartTypography', 'autosave', 'statusBar'];
 
 const THEMES = new Set(['auto', 'light', 'dark']);
 const FOCUS_UNITS = new Set(['paragraph', 'sentence', 'off']);
@@ -148,6 +153,7 @@ export function applyConfig(next = config) {
   root.style.setProperty('--font-size', `${next.fontSize}px`);
   root.style.setProperty('--line-height', String(next.lineHeight));
   root.style.setProperty('--side-margin', `${next.sideMargin}vw`);
+  root.style.setProperty('--top-margin', `${next.topPadding}px`);
   root.style.setProperty('--dim', String(next.dim));
   const editor = document.getElementById('editor');
   if (editor) {

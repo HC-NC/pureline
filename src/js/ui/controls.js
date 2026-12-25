@@ -52,37 +52,87 @@ export function toggleRow({ label, value = false, onChange }) {
   return { el: row, set };
 }
 
-export function rangeRow({ label, min, max, step, value, format, onChange }) {
-  const { row, label: labelEl, id } = labelledRow(label, 'range');
-  const head = el('div', 'setting__head');
-  const valueEl = el('output', 'setting__value');
-  const input = el('input', 'setting__range');
-  input.type = 'range';
+function decimalsOf(step) {
+  const text = String(step);
+  const dot = text.indexOf('.');
+  return dot === -1 ? 0 : text.length - dot - 1;
+}
+
+/**
+ * Compact numeric input with -/+ stepper buttons. Values are clamped to
+ * [min, max] and snapped to the step grid on user commit.
+ */
+export function numberRow({ label, min, max, step, unit = '', value, onChange }) {
+  const row = el('div', 'setting setting--number');
+  const labelEl = el('span', 'setting__label', label);
+  const id = nextId('number');
+  labelEl.id = id;
+
+  const wrap = el('div', 'stepper');
+  const dec = el('button', 'stepper__btn', '\u2212');
+  dec.type = 'button';
+  dec.setAttribute('aria-label', `Decrease ${label}`);
+  const input = el('input', 'stepper__input');
+  input.type = 'number';
+  input.inputMode = 'decimal';
   input.min = String(min);
   input.max = String(max);
   input.step = String(step);
   input.setAttribute('aria-labelledby', id);
+  const inc = el('button', 'stepper__btn', '+');
+  inc.type = 'button';
+  inc.setAttribute('aria-label', `Increase ${label}`);
 
-  const formatValue = typeof format === 'function' ? format : (v) => String(v);
+  const digits = decimalsOf(step);
+  const lo = Number(min);
+  const hi = Number(max);
+  const stride = Number(step);
+  let current = lo;
+
+  function normalize(raw) {
+    const numeric = Number(raw);
+    if (!Number.isFinite(numeric)) return current;
+    const snapped = Math.round((numeric - lo) / stride) * stride + lo;
+    const clamped = Math.min(hi, Math.max(lo, snapped));
+    return Number(clamped.toFixed(Math.max(digits, 0)));
+  }
+
+  function format(numeric) {
+    return String(Number(numeric.toFixed(Math.max(digits, 0))));
+  }
 
   function set(next) {
     const numeric = Number(next);
-    const clamped = Number.isFinite(numeric)
-      ? Math.min(Number(max), Math.max(Number(min), numeric))
-      : Number(min);
-    input.value = String(clamped);
-    valueEl.textContent = formatValue(clamped);
+    current = Number.isFinite(numeric) ? Math.min(hi, Math.max(lo, numeric)) : lo;
+    input.value = format(current);
   }
 
-  input.addEventListener('input', () => {
-    const numeric = Number(input.value);
-    valueEl.textContent = formatValue(numeric);
-    if (typeof onChange === 'function') onChange(numeric);
+  function commit(raw) {
+    const next = normalize(raw);
+    const changed = next !== current;
+    current = next;
+    input.value = format(current);
+    if (changed && typeof onChange === 'function') onChange(current);
+  }
+
+  input.addEventListener('change', () => commit(input.value));
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      commit(input.value);
+    }
   });
+  dec.addEventListener('click', () => commit(current - stride));
+  inc.addEventListener('click', () => commit(current + stride));
 
   set(value);
-  head.append(labelEl, valueEl);
-  row.append(head, input);
+  if (unit) {
+    const unitEl = el('span', 'stepper__unit', unit);
+    wrap.append(dec, input, unitEl, inc);
+  } else {
+    wrap.append(dec, input, inc);
+  }
+  row.append(labelEl, wrap);
   return { el: row, set };
 }
 
