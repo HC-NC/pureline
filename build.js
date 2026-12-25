@@ -10,11 +10,39 @@
  */
 
 const crypto = require('node:crypto');
+const { execSync } = require('node:child_process');
 const fs = require('node:fs');
 const path = require('node:path');
 const { buildStandalone, buildLauncher } = require('./scripts/html.js');
 
 const ROOT = __dirname;
+
+function normalizeVersion(value) {
+  const text = String(value == null ? '' : value).trim().replace(/^v/i, '');
+  return text || null;
+}
+
+/** Release tag is the single source of truth: env → latest git tag → package.json. */
+function resolveVersion() {
+  const fromEnv = normalizeVersion(process.env.RELEASE_VERSION);
+  if (fromEnv) return fromEnv;
+  try {
+    const tag = execSync('git describe --tags --abbrev=0', {
+      cwd: ROOT,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).toString().trim();
+    const fromTag = normalizeVersion(tag);
+    if (fromTag) return fromTag;
+  } catch (err) {
+    /* not a git checkout or no tags yet */
+  }
+  try {
+    const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));
+    return normalizeVersion(pkg.version) || '0.0.0';
+  } catch (err) {
+    return '0.0.0';
+  }
+}
 
 const MANIFEST = {
   name: 'pureline',
@@ -86,7 +114,7 @@ async function main() {
 
   const { html, modules } = buildStandalone(ROOT);
   const rawLauncher = buildLauncher(ROOT, html);
-  const version = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version || '0.0.0';
+  const version = resolveVersion();
   const launcher = rawLauncher
     ? rawLauncher.replace("'__PURELINE_VERSION__'", () => JSON.stringify(String(version)))
     : null;
@@ -104,6 +132,7 @@ async function main() {
   } else {
     console.log('launcher: adapters/scriptable.js not present yet — skipped');
   }
+  console.log(`version: ${version}`);
   console.log(`pwa:     manifest + sw (${cacheName})`);
 
   if (checkOnly) {
