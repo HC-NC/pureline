@@ -3,7 +3,7 @@
  * adapter (desktop File System Access, Scriptable native, in-memory fallback).
  *
  *   window.StorageBridge = {
- *     kind: 'web-fs' | 'scriptable' | 'memory',
+ *     kind: 'web-fs' | 'tauri' | 'scriptable' | 'memory',
  *     openFile(): Promise<{ name, content } | null>,          // null = cancelled
  *     saveFile(content, { name?, mode? }): Promise<{ name, savedAt } | null>,
  *     loadLastFile(): Promise<{ name, content } | null>,
