@@ -11,6 +11,7 @@ import { attachViewport } from './editor/viewport.js';
 import { attachTypewriter } from './editor/typewriter.js';
 import { attachFocus } from './editor/focus.js';
 import { attachTopbar } from './ui/topbar.js';
+import { attachStatusbar } from './ui/statusbar.js';
 import { attachDrawer } from './ui/drawer.js';
 import { attachDrawerGestures } from './ui/drawer-gestures.js';
 import { attachFilesPanel } from './ui/files-panel.js';
@@ -87,6 +88,8 @@ function boot() {
   });
   if (topbar) topbar.setSaveState('new');
 
+  const statusbar = attachStatusbar({ editor, store });
+
   let session = null;
   const recentUi = {
     list: () => recentStore.list(),
@@ -145,6 +148,7 @@ function boot() {
   Object.assign(pureline, {
     editor,
     topbar,
+    statusbar,
     drawer,
     filesPanel,
     settingsPanel,

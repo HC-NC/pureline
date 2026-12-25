@@ -24,6 +24,7 @@
   <link rel="stylesheet" href="styles/base.css">
   <link rel="stylesheet" href="styles/modes.css">
   <link rel="stylesheet" href="styles/topbar.css">
+  <link rel="stylesheet" href="styles/statusbar.css">
   <link rel="stylesheet" href="styles/drawers.css">
   <link rel="stylesheet" href="styles/dialog.css">
   <link rel="stylesheet" href="styles/boot.css">
@@ -72,6 +73,9 @@
         aria-label="Document"
       ></article>
     </div>
+    <footer class="statusbar" id="statusbar" data-visible="true" aria-hidden="true">
+      <span class="statusbar__text" id="statusbar-text"></span>
+    </footer>
   </main>
 
   <div class="scrim" id="drawer-scrim" data-visible="false" aria-hidden="true"></div>
