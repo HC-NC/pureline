@@ -1,0 +1,131 @@
+/* find.css — quiet compact floating find & replace bar. */
+
+.findbar {
+  position: fixed;
+  top: calc(var(--topbar-h) + 6px);
+  left: 50%;
+  z-index: 45;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: min(92vw, 520px);
+  padding: 0.5rem 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--bg-raised);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 0.8125rem;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.14);
+  transform: translateX(-50%);
+}
+
+.findbar[hidden] {
+  display: none;
+}
+
+.findbar__row {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+}
+
+.findbar__input {
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  font: inherit;
+  outline: none;
+}
+
+.findbar__input::placeholder {
+  color: var(--ink-faint);
+}
+
+.findbar__input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.findbar__count {
+  flex: none;
+  min-width: 2.8em;
+  color: var(--ink-faint);
+  font-size: 0.72rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.findbar__btn {
+  flex: none;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 0.35rem;
+  border-radius: 6px;
+  color: var(--ink-soft);
+  font: inherit;
+  font-size: 0.78rem;
+  line-height: 1;
+  transition:
+    background-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+
+.findbar__btn:hover,
+.findbar__btn:focus-visible {
+  background: rgba(127, 127, 127, 0.12);
+  color: var(--ink);
+  outline: none;
+}
+
+.findbar__btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.findbar__btn[aria-pressed="true"] {
+  background: rgba(127, 127, 127, 0.12);
+  color: var(--accent);
+}
+
+.findbar__btn:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.findbar__btn:disabled:hover {
+  background: none;
+  color: var(--ink-soft);
+}
+
+.findbar__btn--text {
+  min-width: auto;
+  padding: 0 0.55rem;
+}
+
+.findbar__close {
+  font-size: 1rem;
+}
+
+@media (max-width: 420px) {
+  .findbar {
+    top: calc(var(--topbar-h) + 4px);
+    padding: 0.45rem;
+  }
+
+  .findbar__btn--text {
+    padding: 0 0.45rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .findbar__btn {
+    transition: none;
+  }
+}

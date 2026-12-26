@@ -16,6 +16,7 @@ import { attachDrawer } from './ui/drawer.js';
 import { attachDrawerGestures } from './ui/drawer-gestures.js';
 import { attachFilesPanel } from './ui/files-panel.js';
 import { attachSettingsPanel } from './ui/settings-panel.js';
+import { attachFindBar } from './ui/find.js';
 import { attachShortcuts } from './ui/shortcuts.js';
 import { applyModeClasses, toggleAudio, toggleFocus, toggleTypewriter } from './ui/modes.js';
 import { toggleTheme } from './ui/theme.js';
@@ -64,6 +65,7 @@ function boot() {
     theme: () => toggleTheme(),
     focus: () => toggleFocus(),
     audio: () => toggleAudio(),
+    find: () => {},
   };
 
   attachViewport();
@@ -89,6 +91,8 @@ function boot() {
   if (topbar) topbar.setSaveState('new');
 
   const statusbar = attachStatusbar({ editor, store });
+  const findBar = attachFindBar({ editor });
+  if (findBar) actions.find = () => findBar.toggle();
 
   let session = null;
   const recentUi = {
@@ -120,7 +124,13 @@ function boot() {
     },
   });
 
-  attachShortcuts({ actions, onEscape: () => drawer.close() });
+  attachShortcuts({
+    actions,
+    onEscape: () => {
+      if (findBar && findBar.close()) return;
+      drawer.close();
+    },
+  });
 
   if (editor) {
     const promptUnsaved = (info) => {
@@ -154,6 +164,7 @@ function boot() {
     drawer,
     filesPanel,
     settingsPanel,
+    findBar,
     gestures,
     actions,
     typewriter,

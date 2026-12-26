@@ -10,9 +10,10 @@
 
 import { emitter } from '../core/emitter.js';
 import { createParagraph, getParagraphs, normalizeEditor, paragraphText } from './paragraphs.js';
-import { setCaret } from './caret.js';
+import { locateOffset, setCaret, setSelectionRange } from './caret.js';
 import { attachInputRules } from './input-rules.js';
 import { attachPaste } from './paste.js';
+import { insertPlainText } from './text-edit.js';
 import { editorToText, setEditorText } from './serialize.js';
 
 export class Editor {
@@ -58,6 +59,39 @@ export class Editor {
     const p = at === 'start' ? paragraphs[0] : paragraphs[paragraphs.length - 1];
     this.el.focus({ preventScroll: true });
     setCaret(this.el, p, at === 'start' ? 0 : paragraphText(p).length);
+  }
+
+  /** Selects the serialized text range [start, end) without moving DOM focus. */
+  selectRange(start, end = start) {
+    return setSelectionRange(this.el, start, end);
+  }
+
+  /**
+   * Replaces the serialized text range [start, end) with plain text while
+   * keeping the paragraph DOM nodes (and caret) intact. Emits editor:change.
+   */
+  replaceRange(start, end, replacement = '') {
+    const text = this.getText();
+    const from = Math.min(Math.max(Math.floor(Number(start) || 0), 0), text.length);
+    const to = Math.min(Math.max(Math.floor(Number(end) || from), from), text.length);
+    const insert = replacement == null ? '' : String(replacement);
+    if (from === to && insert === '') return false;
+    if (text.slice(from, to) === insert) return false;
+    if (!setSelectionRange(this.el, from, to)) return false;
+    const changed = insertPlainText(this.el, insert);
+    if (changed) emitter.emit('editor:change', { editor: this, source: 'replace' });
+    return changed;
+  }
+
+  /** Focuses the editor with a collapsed caret at a serialized text offset. */
+  focusAt(offset) {
+    const located = locateOffset(this.el, offset);
+    try {
+      this.el.focus({ preventScroll: true });
+    } catch (err) {
+      this.el.focus();
+    }
+    if (located) setCaret(this.el, located.paragraph, located.charOffset);
   }
 
   /** Focuses the editor with the caret at the start of the first paragraph. */

@@ -93,7 +93,7 @@ use `localStorage`.
 
 ## Shortcuts
 
-- `Mod+S` save · `Mod+O` open · `Alt+N` / `Mod+Shift+N` new
+- `Mod+S` save · `Mod+O` open · `Mod+F` find & replace · `Alt+N` / `Mod+Shift+N` new
 - `Mod+Shift+F` focus mode · `Mod+Shift+T` typewriter mode
 - `Mod+Shift+D` toggle theme · `Mod+Shift+M` toggle typing audio
 - `Escape` closes the dialog, then the drawer

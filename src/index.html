@@ -33,6 +33,7 @@
   <link rel="stylesheet" href="styles/statusbar.css">
   <link rel="stylesheet" href="styles/drawers.css">
   <link rel="stylesheet" href="styles/dialog.css">
+  <link rel="stylesheet" href="styles/find.css">
   <link rel="stylesheet" href="styles/boot.css">
   <script>
     /* Offline PWA: cache-first service worker on http(s) only (not Scriptable/Tauri). */
@@ -62,15 +63,25 @@
       <span class="topbar__dot" id="save-dot" data-state="idle" aria-hidden="true"></span>
       <span class="topbar__status" id="save-status" data-state="idle" aria-live="polite"></span>
     </div>
-    <button
-      type="button"
-      class="topbar__trigger topbar__trigger--right"
-      id="settings-trigger"
-      data-drawer="settings"
-      aria-label="Settings"
-      aria-expanded="false"
-      aria-controls="drawer-settings"
-    >Settings</button>
+    <div class="topbar__actions">
+      <button
+        type="button"
+        class="topbar__trigger topbar__trigger--find"
+        id="find-trigger"
+        aria-label="Find and replace"
+        aria-expanded="false"
+        aria-controls="findbar"
+      >Find</button>
+      <button
+        type="button"
+        class="topbar__trigger topbar__trigger--right"
+        id="settings-trigger"
+        data-drawer="settings"
+        aria-label="Settings"
+        aria-expanded="false"
+        aria-controls="drawer-settings"
+      >Settings</button>
+    </div>
   </header>
 
   <main class="app" id="app">

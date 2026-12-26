@@ -113,6 +113,65 @@ export function getSelectionInfo(editor) {
   };
 }
 
+/** Maps a serialized text offset (paragraphs joined by "\n") to a paragraph + char offset. */
+export function locateOffset(editor, offset) {
+  const paragraphs = getParagraphs(editor);
+  if (paragraphs.length === 0) return null;
+  let remaining = Math.max(0, Math.floor(Number(offset) || 0));
+  for (let i = 0; i < paragraphs.length; i += 1) {
+    const length = paragraphText(paragraphs[i]).length;
+    if (remaining <= length) {
+      return { paragraph: paragraphs[i], paragraphIndex: i, charOffset: remaining };
+    }
+    remaining -= length + 1;
+  }
+  const lastIndex = paragraphs.length - 1;
+  const last = paragraphs[lastIndex];
+  return { paragraph: last, paragraphIndex: lastIndex, charOffset: paragraphText(last).length };
+}
+
+/** DOM boundary point for a logical character offset within p. */
+function textPoint(p, charOffset) {
+  const target = clamp(Math.floor(charOffset) || 0, 0, paragraphText(p).length);
+  const only = p.childNodes.length === 1 ? p.firstChild : null;
+  if (only && only.nodeType === ELEMENT_NODE && only.tagName === 'BR') {
+    return { node: p, offset: 0 };
+  }
+  let remaining = target;
+  for (const node of p.childNodes) {
+    if (node.nodeType !== TEXT_NODE) continue;
+    if (remaining <= node.data.length) return { node, offset: remaining };
+    remaining -= node.data.length;
+  }
+  let last = p.lastChild;
+  while (last && last.nodeType !== TEXT_NODE) last = last.previousSibling;
+  if (last) return { node: last, offset: last.data.length };
+  return { node: p, offset: 0 };
+}
+
+/**
+ * Selects the serialized text range [start, end) in the editor (may span
+ * paragraphs). Returns false when the editor has no paragraphs.
+ */
+export function setSelectionRange(editor, start, end = start) {
+  const sel = window.getSelection();
+  const from = locateOffset(editor, start);
+  const to = locateOffset(editor, end);
+  if (!sel || !from || !to) return false;
+  const startPoint = textPoint(from.paragraph, from.charOffset);
+  const endPoint = textPoint(to.paragraph, to.charOffset);
+  const range = document.createRange();
+  try {
+    range.setStart(startPoint.node, startPoint.offset);
+    range.setEnd(endPoint.node, endPoint.offset);
+  } catch (err) {
+    return false;
+  }
+  sel.removeAllRanges();
+  sel.addRange(range);
+  return true;
+}
+
 /** Places a collapsed selection in p at a logical character offset. */
 export function setCaret(editor, p, offset) {
   const sel = window.getSelection();

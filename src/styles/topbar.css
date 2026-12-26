@@ -92,6 +92,13 @@
   justify-self: end;
 }
 
+.topbar__actions {
+  display: flex;
+  align-items: center;
+  justify-self: end;
+  gap: 0.15rem;
+}
+
 .topbar__trigger:hover,
 .topbar__trigger:focus-visible {
   background: rgba(127, 127, 127, 0.12);

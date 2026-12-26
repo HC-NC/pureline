@@ -3,6 +3,7 @@
  *
  *   Mod+S          save now
  *   Mod+O          open file
+ *   Mod+F          find & replace
  *   Alt+N          new file
  *   Mod+Shift+N    new file
  *   Mod+Shift+F    toggle focus mode
@@ -43,6 +44,11 @@ export function attachShortcuts({ actions = {}, onEscape } = {}) {
     if (key === 'o') {
       event.preventDefault();
       if (typeof actions.open === 'function') actions.open();
+      return;
+    }
+    if (key === 'f' && !event.shiftKey) {
+      event.preventDefault();
+      if (typeof actions.find === 'function') actions.find();
       return;
     }
     if (!event.shiftKey) return;
