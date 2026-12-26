@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clampPointPosition, positionNearRect } from '../src/js/ui/context-menu.js';
+import { clampPointPosition, positionNearRect, touchActivationTarget } from '../src/js/ui/context-menu.js';
 
 test('point position centers horizontally and clamps inside the viewport', () => {
   const centered = clampPointPosition({
@@ -34,6 +34,16 @@ test('rect position prefers above and flips below when there is no room', () => 
   });
   assert.equal(below.placement, 'below');
   assert.equal(below.top, 40);
+});
+
+test('touch activation requires the pointerup to land on the pressed button', () => {
+  const button = { id: 'bold' };
+  assert.equal(touchActivationTarget({ pressButton: button, upTarget: button, pointerId: 3, pressPointerId: 3 }), true);
+  assert.equal(touchActivationTarget({ pressButton: button, upTarget: { id: 'other' }, pointerId: 3, pressPointerId: 3 }), false);
+  assert.equal(touchActivationTarget({ pressButton: button, upTarget: button, pointerId: 4, pressPointerId: 3 }), false);
+  assert.equal(touchActivationTarget({ pressButton: null, upTarget: button }), false);
+  const parent = { contains: (node) => node === button };
+  assert.equal(touchActivationTarget({ pressButton: parent, upTarget: button, pointerId: 1, pressPointerId: 1 }), true);
 });
 
 test('rect position keeps the menu within side margins', () => {

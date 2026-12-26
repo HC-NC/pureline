@@ -54,6 +54,17 @@ export function positionNearRect({
   return { left, top, placement };
 }
 
+/**
+ * Returns true when a touch/pen pointerup lands on the pressed menu button,
+ * so a tap activates the item even when the synthetic click is suppressed.
+ */
+export function touchActivationTarget({ pressButton, upTarget, pointerId, pressPointerId } = {}) {
+  if (!pressButton || !upTarget) return false;
+  if (pressPointerId != null && pointerId != null && pressPointerId !== pointerId) return false;
+  if (upTarget === pressButton) return true;
+  return typeof pressButton.contains === 'function' && pressButton.contains(upTarget);
+}
+
 function el(tag, className, text) {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -79,6 +90,9 @@ export function attachContextMenu({ editor, editorApi = null, onFormat, onFind }
   menu.setAttribute('aria-label', 'Text actions');
   menu.dataset.open = 'false';
 
+  let pressItem = null;
+  let suppressClickUntil = 0;
+
   const buttons = [];
   function build() {
     for (const item of ITEMS) {
@@ -103,19 +117,32 @@ export function attachContextMenu({ editor, editorApi = null, onFormat, onFind }
       button.addEventListener('click', (event) => {
         event.preventDefault();
         event.stopPropagation();
+        if (Date.now() < suppressClickUntil) return;
         activate(item);
+      });
+      button.addEventListener('pointerdown', (event) => {
+        if (event.pointerType === 'mouse') return;
+        pressItem = {
+          button,
+          item,
+          pointerId: event.pointerId,
+          range: savedRange ? savedRange.cloneRange() : null,
+        };
       });
       menu.appendChild(button);
       buttons.push({ button, item });
     }
   }
   build();
+  // Mouse presses must not steal focus or selection from the editor. Touch and
+  // pen presses are left alone: cancelling touchstart suppresses the synthetic
+  // click in iOS WKWebView, so those taps activate on pointerup instead.
   const keepFocus = (event) => {
+    if (event.pointerType && event.pointerType !== 'mouse') return;
     event.preventDefault();
   };
   menu.addEventListener('pointerdown', keepFocus);
   menu.addEventListener('mousedown', keepFocus);
-  menu.addEventListener('touchstart', keepFocus, { passive: false });
   (document.body || document.documentElement).appendChild(menu);
 
   let open = false;
@@ -142,10 +169,20 @@ export function attachContextMenu({ editor, editorApi = null, onFormat, onFind }
     if (!current.collapsed || !savedRange || savedRange.collapsed) savedRange = current;
   }
 
-  function restoreSelectionRange() {
-    if (!savedRange) return;
+  function restoreSelectionRange(range) {
+    const target = range || savedRange;
+    if (!target) return;
     const sel = window.getSelection();
     if (!sel) return;
+    if (range) {
+      try {
+        sel.removeAllRanges();
+        sel.addRange(range.cloneRange());
+      } catch (err) {
+        /* keep the current selection if the snapshot cannot be restored */
+      }
+      return;
+    }
     const inside = sel.rangeCount > 0 && sel.anchorNode
       && (sel.anchorNode === editor || editor.contains(sel.anchorNode));
     const lostRange = !inside || (!savedRange.collapsed && sel.isCollapsed);
@@ -221,6 +258,7 @@ export function attachContextMenu({ editor, editorApi = null, onFormat, onFind }
   }
 
   function hide() {
+    pressItem = null;
     if (longPressTimer) {
       window.clearTimeout(longPressTimer);
       longPressTimer = 0;
@@ -233,9 +271,9 @@ export function attachContextMenu({ editor, editorApi = null, onFormat, onFind }
     delete menu.dataset.placement;
   }
 
-  function activate(item) {
+  function activate(item, range) {
     if (item.mark) {
-      restoreSelectionRange();
+      restoreSelectionRange(range || null);
       if (typeof onFormat === 'function') onFormat(item.mark);
       savedRange = captureSelectionRange() || savedRange;
       syncMarks();
@@ -332,7 +370,29 @@ export function attachContextMenu({ editor, editorApi = null, onFormat, onFind }
     }
   }
 
-  function onPointerUp() {
+  function onPointerUp(event) {
+    if (pressItem) {
+      const press = pressItem;
+      pressItem = null;
+      if (touchActivationTarget({
+        pressButton: press.button,
+        upTarget: event.target,
+        pointerId: event.pointerId,
+        pressPointerId: press.pointerId,
+      })) {
+        suppressClickUntil = Date.now() + 600;
+        activate(press.item, press.range);
+      }
+    }
+    downInfo = null;
+    if (longPressTimer) {
+      window.clearTimeout(longPressTimer);
+      longPressTimer = 0;
+    }
+  }
+
+  function onPointerCancel() {
+    pressItem = null;
     downInfo = null;
     if (longPressTimer) {
       window.clearTimeout(longPressTimer);
@@ -342,7 +402,7 @@ export function attachContextMenu({ editor, editorApi = null, onFormat, onFind }
 
   function onSelectionChange() {
     const remembered = captureSelectionRange();
-    if (remembered) savedRange = remembered;
+    if (remembered && !pressItem) savedRange = remembered;
     if (!touchMode) {
       if (open) syncMarks();
       return;
@@ -350,6 +410,7 @@ export function attachContextMenu({ editor, editorApi = null, onFormat, onFind }
     if (selectionTimer) window.clearTimeout(selectionTimer);
     selectionTimer = window.setTimeout(() => {
       selectionTimer = 0;
+      if (pressItem) return;
       if (!open && !pinned) {
         const sel = window.getSelection();
         if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
@@ -416,7 +477,7 @@ export function attachContextMenu({ editor, editorApi = null, onFormat, onFind }
   document.addEventListener('pointerdown', onPointerDown, true);
   document.addEventListener('pointermove', onPointerMove, { passive: true });
   document.addEventListener('pointerup', onPointerUp);
-  document.addEventListener('pointercancel', onPointerUp);
+  document.addEventListener('pointercancel', onPointerCancel);
   document.addEventListener('selectionchange', onSelectionChange);
   window.addEventListener('keydown', onKeyDown, true);
 
@@ -434,7 +495,7 @@ export function attachContextMenu({ editor, editorApi = null, onFormat, onFind }
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('pointermove', onPointerMove);
       document.removeEventListener('pointerup', onPointerUp);
-      document.removeEventListener('pointercancel', onPointerUp);
+      document.removeEventListener('pointercancel', onPointerCancel);
       document.removeEventListener('selectionchange', onSelectionChange);
       window.removeEventListener('keydown', onKeyDown, true);
       menu.remove();
