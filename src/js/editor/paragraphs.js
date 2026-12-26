@@ -7,6 +7,8 @@
  *   Paragraph text never contains structural newlines; breaks are <p> siblings.
  */
 
+import { readRuns, renderParagraph } from './inline-dom.js';
+
 const TEXT_NODE = 3;
 const ELEMENT_NODE = 1;
 
@@ -148,21 +150,30 @@ export function isEmptyParagraph(p) {
   return paragraphText(p) === '';
 }
 
-/** Collapses one paragraph back to the single-text-node (or single-<br>) invariant. */
+/**
+ * Canonicalises one paragraph: empty -> single <br>; plain text stays a single
+ * text node; inline runs are re-rendered with canonical semantic tags.
+ */
 export function sanitizeParagraph(p) {
-  const text = paragraphText(p);
   const only = p.childNodes.length === 1 ? p.firstChild : null;
-  if (text === '') {
-    if (!isBr(only)) {
+  if (only && only.nodeType === TEXT_NODE) {
+    const text = only.data.replace(/\u00a0/g, ' ');
+    if (text === '') {
       p.textContent = '';
       p.appendChild(document.createElement('br'));
+    } else {
+      updateTextNode(only, text);
     }
-  } else if (only && only.nodeType === TEXT_NODE) {
-    updateTextNode(only, text);
   } else if (onlyTextNodes(p)) {
-    writeParagraphText(p, text);
+    const text = paragraphText(p);
+    if (text === '') {
+      p.textContent = '';
+      p.appendChild(document.createElement('br'));
+    } else {
+      writeParagraphText(p, text);
+    }
   } else {
-    p.textContent = text;
+    renderParagraph(p, readRuns(p));
   }
   for (const attr of Array.from(p.attributes)) {
     if (!isAllowedParagraphAttribute(attr.name)) p.removeAttribute(attr.name);
