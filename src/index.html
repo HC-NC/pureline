@@ -31,6 +31,7 @@
   <link rel="stylesheet" href="styles/modes.css">
   <link rel="stylesheet" href="styles/topbar.css">
   <link rel="stylesheet" href="styles/statusbar.css">
+  <link rel="stylesheet" href="styles/islands.css">
   <link rel="stylesheet" href="styles/drawers.css">
   <link rel="stylesheet" href="styles/dialog.css">
   <link rel="stylesheet" href="styles/find.css">
@@ -48,40 +49,40 @@
   <div class="hotzone hotzone--left" id="hotzone-left" aria-hidden="true"></div>
   <div class="hotzone hotzone--right" id="hotzone-right" aria-hidden="true"></div>
 
-  <header class="topbar" id="topbar">
+  <header class="topbar" id="topbar" data-typing="false">
     <button
       type="button"
-      class="topbar__trigger topbar__trigger--left"
+      class="island-trigger island-trigger--left"
       id="files-trigger"
       data-drawer="files"
       aria-label="Files"
       aria-expanded="false"
       aria-controls="drawer-files"
-    >Files</button>
-    <div class="topbar__doc">
+    >
+      <svg class="island-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h3.2c.7 0 1.3.3 1.8.8l1 1.2h5A2.5 2.5 0 0 1 20 9.5v7A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-9Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
+      </svg>
+    </button>
+    <div class="topbar__doc island island--title">
       <span class="topbar__name" id="doc-name">Untitled</span>
       <span class="topbar__dot" id="save-dot" data-state="idle" aria-hidden="true"></span>
       <span class="topbar__status" id="save-status" data-state="idle" aria-live="polite"></span>
     </div>
-    <div class="topbar__actions">
-      <button
-        type="button"
-        class="topbar__trigger topbar__trigger--find"
-        id="find-trigger"
-        aria-label="Find and replace"
-        aria-expanded="false"
-        aria-controls="findbar"
-      >Find</button>
-      <button
-        type="button"
-        class="topbar__trigger topbar__trigger--right"
-        id="settings-trigger"
-        data-drawer="settings"
-        aria-label="Settings"
-        aria-expanded="false"
-        aria-controls="drawer-settings"
-      >Settings</button>
-    </div>
+    <button
+      type="button"
+      class="island-trigger island-trigger--right"
+      id="settings-trigger"
+      data-drawer="settings"
+      aria-label="Settings"
+      aria-expanded="false"
+      aria-controls="drawer-settings"
+    >
+      <svg class="island-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path d="M5 8h8M17 8h2M5 16h2M11 16h8" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
+        <circle cx="15" cy="8" r="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+        <circle cx="9" cy="16" r="2.2" fill="none" stroke="currentColor" stroke-width="1.7"/>
+      </svg>
+    </button>
   </header>
 
   <main class="app" id="app">

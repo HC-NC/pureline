@@ -21,14 +21,14 @@
   --inset-bottom: var(--safe-bottom);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
-  /* Translucent chrome: labels sit on a solid paper band, and the fade/blur
-     extends past the bar's own box so scrolled text dissolves gently instead
-     of showing through the labels. */
-  --bar-fade: 18px;
-  --bar-blur: 14px;
+  /* Floating island chrome: compact content-hugging pills, no blur layers. */
   --topbar-h: calc(var(--inset-top) + 46px);
-  --statusbar-h: calc(26px + var(--inset-bottom));
+  --statusbar-h: calc(34px + var(--inset-bottom));
   --editor-edge: 20px;
+  --radius-pill: 999px;
+  --island-bg: var(--bg-raised);
+  --island-border: var(--rule);
+  --island-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 18px rgba(0, 0, 0, 0.06);
 }
 
 /* While the keyboard is up the home-indicator safe area sits under the

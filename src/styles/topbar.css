@@ -1,4 +1,4 @@
-/* topbar.css — always-visible minimal top bar: Files · filename/status · Settings. */
+/* topbar.css -- floating title pill with minimal edge icon triggers. */
 
 .topbar {
   position: fixed;
@@ -20,104 +20,24 @@
   font-family: var(--font-ui);
   font-size: var(--ui-size);
   line-height: 1.4;
-  transition: opacity var(--dur) var(--ease);
-}
-
-/* Progressive blur: a masked frosted layer that keeps a solid paper band
-   behind the bar's own labels (so scrolled text never bleeds through them)
-   and dissolves the scrolled text below the bar edge without a hard line. */
-.topbar::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 calc(var(--bar-fade) * -1) 0;
-  z-index: 0;
-  background: linear-gradient(
-    to bottom,
-    var(--bg) 0,
-    var(--bg) calc(100% - var(--bar-fade)),
-    color-mix(in srgb, var(--bg) 55%, transparent) calc(100% - var(--bar-fade) * 0.45),
-    transparent 100%
-  );
-  -webkit-backdrop-filter: blur(var(--bar-blur));
-  backdrop-filter: blur(var(--bar-blur));
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    #000 0,
-    #000 calc(100% - var(--bar-fade)),
-    transparent 100%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    #000 0,
-    #000 calc(100% - var(--bar-fade)),
-    transparent 100%
-  );
   pointer-events: none;
-}
-
-.topbar > * {
-  position: relative;
-  z-index: 1;
-}
-
-/* While typing, only the side triggers fade away. The centred filename and
-   save dot stay visible at a subtle resting opacity. Triggers keep their
-   pointer events so a single tap on the corner opens the drawer. */
-.topbar__trigger {
-  padding: 0.35rem 0.5rem;
-  border-radius: 6px;
-  color: var(--ink-soft);
-  font-size: var(--ui-size);
-  letter-spacing: 0.01em;
-  transition:
-    color var(--dur) var(--ease),
-    background-color var(--dur) var(--ease),
-    opacity var(--dur) var(--ease);
-}
-
-.topbar[data-typing="true"] .topbar__trigger {
-  opacity: 0;
-}
-
-.topbar[data-typing="true"]:hover .topbar__trigger,
-.topbar[data-typing="true"]:focus-within .topbar__trigger {
-  opacity: 1;
-}
-
-.topbar__trigger--left {
-  justify-self: start;
-}
-
-.topbar__trigger--right {
-  justify-self: end;
-}
-
-.topbar__actions {
-  display: flex;
-  align-items: center;
-  justify-self: end;
-  gap: 0.15rem;
-}
-
-.topbar__trigger:hover,
-.topbar__trigger:focus-visible {
-  background: rgba(127, 127, 127, 0.12);
-  color: var(--ink);
-  outline: none;
-}
-
-.topbar__trigger[aria-expanded="true"] {
-  color: var(--accent);
+  transition: opacity var(--dur) var(--ease);
 }
 
 .topbar__doc {
   display: flex;
   align-items: baseline;
-  justify-content: center;
+  justify-self: center;
   gap: 0.45rem;
   min-width: 0;
-  max-width: min(56vw, 640px);
-  opacity: 0.55;
+  max-width: min(64vw, 560px);
+  padding: 0.28rem 0.85rem;
+  border: 1px solid var(--island-border);
+  border-radius: var(--radius-pill);
+  background: var(--island-bg);
+  box-shadow: var(--island-shadow);
+  opacity: 0.78;
+  pointer-events: auto;
   transition: opacity var(--dur) var(--ease);
 }
 
@@ -165,7 +85,7 @@
 
 .topbar__status {
   color: var(--ink-faint);
-  font-size: 0.75rem;
+  font-size: 0.72rem;
   white-space: nowrap;
 }
 
@@ -173,26 +93,17 @@
   color: var(--danger);
 }
 
-@media (max-width: 400px) {
-  .topbar {
-    padding-right: max(0.5rem, var(--safe-right));
-    padding-left: max(0.5rem, var(--safe-left));
-  }
-
+@media (max-width: 420px) {
   .topbar__doc {
     max-width: 62vw;
-  }
-
-  .topbar__trigger {
-    padding-right: 0.35rem;
-    padding-left: 0.35rem;
+    padding-right: 0.65rem;
+    padding-left: 0.65rem;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .topbar,
   .topbar__doc,
-  .topbar__trigger,
   .topbar__dot {
     transition: none;
   }

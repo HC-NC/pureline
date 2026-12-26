@@ -1,0 +1,64 @@
+/* islands.css -- minimal edge icon triggers for the floating islands. */
+
+.island-trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: var(--radius-pill);
+  color: var(--ink-soft);
+  opacity: 0.36;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    opacity var(--dur) var(--ease),
+    background-color var(--dur) var(--ease),
+    color var(--dur) var(--ease);
+}
+
+.island-trigger--left {
+  grid-column: 1;
+  justify-self: start;
+}
+
+.island-trigger--right {
+  grid-column: 3;
+  justify-self: end;
+}
+
+.island-trigger:hover,
+.island-trigger:focus-visible {
+  background: var(--island-bg);
+  color: var(--ink);
+  opacity: 1;
+  outline: none;
+}
+
+.island-trigger[aria-expanded="true"] {
+  color: var(--accent);
+  opacity: 1;
+}
+
+.island-icon {
+  display: block;
+  width: 19px;
+  height: 19px;
+}
+
+/* Fade the side triggers away while typing; pointer movement/tap reveals them. */
+.topbar[data-typing="true"] .island-trigger {
+  opacity: 0;
+}
+
+.topbar[data-typing="true"]:hover .island-trigger,
+.topbar[data-typing="true"]:focus-within .island-trigger {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .island-trigger {
+    transition: none;
+  }
+}
