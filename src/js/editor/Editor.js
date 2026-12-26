@@ -21,6 +21,7 @@ import { insertPlainText } from './text-edit.js';
 import { editorToText, setEditorText } from './serialize.js';
 import { createHistory } from './history.js';
 import { applyMark, activeMarks as readActiveMarks } from './editor-commands.js';
+import { attachTapCaret } from './tap-caret.js';
 
 export class Editor {
   constructor(el) {
@@ -39,6 +40,7 @@ export class Editor {
       onFormat: (mark) => this.toggleMark(mark),
     }));
     this._cleanups.push(attachPaste(el, { onChange: onModification }));
+    this._cleanups.push(attachTapCaret(el));
     this._history.reset(this._captureState());
   }
 

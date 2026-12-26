@@ -367,6 +367,10 @@ export function attachTypewriter({ editor, scroller, store }) {
   };
 
   const onSelectionChange = () => {
+    // Ignore selections outside the editor (find input, settings controls):
+    // centring must never react to chrome focus changes.
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0 || !sel.anchorNode || !editor.contains(sel.anchorNode)) return;
     const info = getCaretInfo(editor);
     if (!info) return;
     const key = `${info.paragraphIndex}:${info.charOffset}`;
