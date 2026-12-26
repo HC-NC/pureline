@@ -44,6 +44,51 @@ function describe(err) {
   return err.message ? String(err.message) : String(err);
 }
 
+function isArrayBuffer(value) {
+  return Object.prototype.toString.call(value) === '[object ArrayBuffer]';
+}
+
+function decodeBytes(bytes) {
+  if (typeof TextDecoder === 'function') return new TextDecoder('utf-8').decode(bytes);
+  // Minimal UTF-8 fallback for environments without TextDecoder.
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    const byte = bytes[i];
+    if (byte < 0x80) out += String.fromCharCode(byte);
+    else if (byte < 0xe0 && i + 1 < bytes.length) {
+      out += String.fromCharCode(((byte & 0x1f) << 6) | (bytes[i + 1] & 0x3f));
+      i += 1;
+    } else if (byte < 0xf0 && i + 2 < bytes.length) {
+      out += String.fromCharCode(((byte & 0x0f) << 12) | ((bytes[i + 1] & 0x3f) << 6) | (bytes[i + 2] & 0x3f));
+      i += 2;
+    } else if (i + 3 < bytes.length) {
+      let point = ((byte & 0x07) << 18) | ((bytes[i + 1] & 0x3f) << 12) | ((bytes[i + 2] & 0x3f) << 6) | (bytes[i + 3] & 0x3f);
+      point -= 0x10000;
+      out += String.fromCharCode(0xd800 + (point >> 10), 0xdc00 + (point & 0x3ff));
+      i += 3;
+    }
+  }
+  return out;
+}
+
+/**
+ * Tauri's fs plugin can return either a UTF-8 string or the raw IPC body as an
+ * ArrayBuffer/typed array (depending on the plugin version and file type).
+ * Always normalise to text so the editor never renders "[object ArrayBuffer]".
+ */
+export function decodeTextData(value) {
+  if (value == null) return '';
+  if (typeof value === 'string') return value;
+  if (isArrayBuffer(value)) return decodeBytes(new Uint8Array(value));
+  if (ArrayBuffer.isView(value)) {
+    return decodeBytes(new Uint8Array(value.buffer, value.byteOffset, value.byteLength));
+  }
+  if (typeof value === 'object' && typeof value.arrayBuffer === 'function') {
+    return Promise.resolve(value.arrayBuffer()).then(decodeTextData);
+  }
+  return String(value);
+}
+
 /**
  * @param {{ invoke?: Function }} [deps] — injectable IPC for unit tests.
  */
@@ -52,8 +97,9 @@ export function createTauriAdapter(deps = {}) {
   let currentPath = null;
   let queue = Promise.resolve();
 
-  function fsRead(path, options) {
-    return invoke('plugin:fs|read_text_file', { path, options: options || {} });
+  async function fsRead(path, options) {
+    const raw = await invoke('plugin:fs|read_text_file', { path, options: options || {} });
+    return decodeTextData(raw);
   }
 
   function fsWrite(path, content, options) {

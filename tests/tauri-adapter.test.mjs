@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTauriAdapter } from '../adapters/tauri.js';
+import { createTauriAdapter, decodeTextData } from '../adapters/tauri.js';
 
 function fakeHost() {
   const files = new Map();
@@ -110,4 +110,40 @@ test('draft round-trips through app-data and detach forgets the last file', asyn
   await bridge.openFile();
   await bridge.detach();
   assert.equal(await bridge.loadLastFile(), null);
+});
+
+test('ArrayBuffer fs reads are decoded as UTF-8 text regardless of extension', async () => {
+  const text = 'pureline — привет, мир\n';
+  const bytes = new TextEncoder().encode(text);
+  const buffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+  assert.equal(decodeTextData(buffer), text);
+  assert.equal(decodeTextData(bytes), text);
+  assert.equal(decodeTextData('plain'), 'plain');
+  assert.equal(decodeTextData(null), '');
+  assert.equal(await decodeTextData(new Blob([text])), text);
+
+  const host = fakeHost();
+  host.files.set(':AppData:pureline-state.json', JSON.stringify({ lastFile: null, recent: [] }));
+  host.files.set(':/scripts/Pureline.scriptable.js', buffer);
+  host.setPicker('/scripts/Pureline.scriptable.js');
+
+  const bridge = createTauriAdapter({ invoke: host.invoke });
+  const opened = await bridge.openFile();
+  assert.equal(opened.name, 'Pureline.scriptable.js');
+  assert.equal(opened.content, text);
+  assert.equal(opened.content.includes('[object ArrayBuffer]'), false);
+
+  const last = await bridge.loadLastFile();
+  assert.equal(last.content, text);
+});
+
+test('ArrayBuffer JSON state reads are decoded too', async () => {
+  const host = fakeHost();
+  const stateJson = JSON.stringify({ lastFile: '/docs/a.txt', recent: [] });
+  const bytes = new TextEncoder().encode(stateJson);
+  host.files.set('AppData:pureline-state.json', bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+  host.files.set(':/docs/a.txt', 'hello');
+  const bridge = createTauriAdapter({ invoke: host.invoke });
+  const last = await bridge.loadLastFile();
+  assert.deepEqual(last, { name: 'a.txt', content: 'hello' });
 });
