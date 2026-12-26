@@ -13,7 +13,7 @@ changelog:
     - title: Bug Fixes
       labels:
         - fix
-    - title: UI & Documentation
+    - title: UI, Docs & Refactoring
       labels:
         - style
         - docs

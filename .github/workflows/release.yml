@@ -15,6 +15,9 @@ jobs:
       RELEASE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history and tags so release notes can diff against the previous tag.
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -24,6 +27,8 @@ jobs:
         run: |
           mkdir -p release
           cp dist/Pureline.scriptable.js dist/pureline.html release/
+      - name: Generate release notes
+        run: node scripts/release-notes.js "${{ github.ref_name }}" --out release-notes.md
       - uses: actions/upload-artifact@v4
         with:
           name: web
@@ -33,7 +38,7 @@ jobs:
           tag_name: ${{ github.ref_name }}
           draft: false
           prerelease: false
-          generate_release_notes: true
+          body_path: release-notes.md
           fail_on_unmatched_files: false
           files: release/*
 
