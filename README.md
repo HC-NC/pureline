@@ -44,6 +44,23 @@ Download the release binary for your platform:
 Builds are unsigned: on macOS right-click → Open on first launch, on Windows
 choose "More info → Run anyway".
 
+### iOS — unsigned IPA (AltStore / Sideloadly)
+
+Each release also attaches `Pureline-ios-unsigned.ipa`, an unsigned build of
+the Tauri app. It cannot be installed directly or submitted to the App Store;
+sideload it with a signing tool on a computer:
+
+1. Install [AltStore](https://altstore.io) (or AltServer) or
+   [Sideloadly](https://sideloadly.io) on Windows/macOS and connect your iPhone.
+2. Drag `Pureline-ios-unsigned.ipa` into the tool, sign it with your own Apple
+   ID, and install it on the device.
+3. Trust the developer certificate under Settings → General → VPN & Device
+   Management if prompted.
+
+Free Apple IDs require refreshing the app every ~7 days. This build is
+unsigned and not notarized by Apple; use the Scriptable version above if you
+prefer no sideloading.
+
 ### Android
 
 Download `Pureline-android.apk` from the release and install it (allow
