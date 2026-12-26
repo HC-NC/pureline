@@ -139,6 +139,13 @@ export function attachFindBar({ editor } = {}) {
   function selectActive() {
     const match = matches[activeIndex];
     if (!match) return;
+    const active = document.activeElement;
+    if (active && active !== article && active !== document.body
+      && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) {
+      // Keep keyboard focus in the find controls; only programmatic navigation
+      // from the editor (or an explicit button press) moves the selection.
+      return;
+    }
     editor.selectRange(match.start, match.end);
     revealActive();
   }
@@ -256,8 +263,11 @@ export function attachFindBar({ editor } = {}) {
   }
 
   function onQueryInput() {
+    // Never move the editor selection while the user is typing in the query
+    // input: writing window.getSelection() inside <article> moves keyboard
+    // focus out of the input in WKWebView. Navigation keys handle selection.
     const offsets = selectionOffsets();
-    refresh({ anchor: offsets ? offsets.start : 0 });
+    refresh({ anchor: offsets ? offsets.start : 0, select: false });
   }
 
   function onFindKeyDown(event) {
