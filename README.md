@@ -2,7 +2,7 @@
 
 A minimalist plain-text editor with zero runtime dependencies. Documents are
 stored as plain `.txt` files; the editor keeps each paragraph as a clean `<p>`
-with text-only content.
+and stores inline emphasis as lightweight markers in the saved text.
 
 ## Install
 
@@ -70,16 +70,30 @@ Download `Pureline-android.apk` from the release and install it (allow
 
 - Full-width text area with configurable side margins, font, size, line height,
   paragraph indent and spacing.
-- Light / dark themes, typewriter mode, paragraph focus mode with dimming,
-  smart typography, optional typing audio, and spellcheck.
+- Hidden inline formatting — bold, italic, underline, and accent — edited through
+  the floating context menu (right-click or long-press) or shortcuts
+  `Mod+B` / `Mod+I` / `Mod+U` / `Mod+Shift+H`. Saved `.txt` files contain
+  `**bold**`, `*italic*`, `__underline__`, and `==accent==` markers; literal
+  marker characters typed or pasted are never auto-converted to formatting.
+- Five themes: four presets (Light, Paper, Dark, OLED) plus a Custom builder
+  with background, text, muted, accent, and surface colors. `Auto` follows the
+  system appearance; `Mod+Shift+D` cycles the presets.
+- Floating island chrome: a compact title pill, minimal edge triggers, a
+  bottom metrics pill, and an edge fog mask so text dissolves under the islands.
+- Files and Settings open as Apple HIG-style floating sheet drawers with a
+  grabber, Done button, and dimmed scrim. Desktop supports edge-dwell peek;
+  touch devices support edge-swipe with drag follow.
+- Snapshot undo/redo (`Mod+Z`, `Mod+Shift+Z`, `Ctrl+Y`) with coalesced typing
+  steps, plus typewriter mode, paragraph focus mode with dimming, smart
+  typography, optional typing audio, and spellcheck.
 - Quiet floating find & replace (`Mod+F` or the Find trigger) with match
-  counts, wrapping navigation, case toggle, and replace current/all.
+  counts, wrapping navigation, case toggle, and replace current/all. Matches
+  are painted with the CSS Custom Highlight API so keyboard focus stays in
+  the find field while typing.
 - Reading (zen) mode hides both bars; restore by tapping the top edge,
   pressing `Esc`, or toggling from Settings (`Mod+Shift+.`).
 - Smart typography: `--` → `—`, `...` → `…`, straight quotes → `«`/`»`, and
   simple `• ` / `- ` list continuation (second Enter on an empty item exits).
-- Minimal top bar with Files and Settings overlay drawers. Desktop supports
-  edge-dwell peek; touch devices support edge-swipe with drag follow.
 - Unsaved-changes guard (Save / Discard / Cancel) before New, Open, and recent
   files, plus an idle autosave toggle and crash-recovery drafts.
 - Recent-files list (last 8 opened/saved files).
@@ -124,10 +138,29 @@ use `localStorage`.
 ## Shortcuts
 
 - `Mod+S` save · `Mod+O` open · `Mod+F` find & replace · `Alt+N` / `Mod+Shift+N` new
+- `Mod+B` bold · `Mod+I` italic · `Mod+U` underline · `Mod+Shift+H` accent
+- `Mod+Z` undo · `Mod+Shift+Z` / `Ctrl+Y` redo
 - `Mod+Shift+F` focus mode · `Mod+Shift+T` typewriter mode · `Mod+Shift+.` reading (zen) mode
-- `Mod+Shift+D` toggle theme · `Mod+Shift+M` toggle typing audio
+- `Mod+Shift+D` cycle theme presets (`light` → `paper` → `dark` → `oled`; from
+  Custom back to `light`) · `Mod+Shift+M` toggle typing audio
 - `Escape` closes the find bar, restores reading-mode bars, then the dialog, then the drawer
 - Reading mode hides both bars completely; tap the top edge (pill hint), press `Esc`, or use `Mod+Shift+.` to restore them
+
+## Formatting markers
+
+Formatting is visual while editing and serializes to portable markers when a
+document is saved as `.txt` (and read back the same way):
+
+| Style | Markers | DOM |
+| ----- | ------- | --- |
+| Bold | `**text**` | `<strong>` |
+| Italic | `*text*` | `<em>` |
+| Underline | `__text__` | `<u>` |
+| Accent | `==text==` | `<mark class="pl-accent">` |
+
+Literal `*`, `_`, `=`, and `\` characters in plain text are escaped on save.
+Typing or pasting those characters never triggers formatting; marks change only
+through the formatting commands.
 
 ## License
 
