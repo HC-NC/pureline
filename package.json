@@ -1,6 +1,6 @@
 {
   "name": "pureline",
-  "version": "0.1.0",
+  "version": "1.2.0",
   "private": true,
   "description": "pureline — a minimalist plain-text editor with zero runtime dependencies.",
   "license": "GPL-3.0",
