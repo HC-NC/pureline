@@ -188,6 +188,27 @@ export function attachSettingsPanel({ container, bridge = null, close } = {}) {
     label: 'Status bar',
     onChange: (checked) => store.set({ statusBar: checked }),
   });
+  const sessionStatsRow = toggleRow({
+    label: 'Session gains',
+    onChange: (checked) => store.set({ sessionStats: checked }),
+  });
+
+  const resetSessionRow = (() => {
+    const row = document.createElement('div');
+    row.className = 'setting setting--toggle';
+    const label = document.createElement('span');
+    label.className = 'setting__label';
+    label.textContent = 'Session baseline';
+    const action = document.createElement('button');
+    action.type = 'button';
+    action.className = 'setting__btn';
+    action.textContent = 'Reset session';
+    action.addEventListener('click', () => {
+      emitter.emit('session-stats:reset');
+    });
+    row.append(label, action);
+    return { el: row };
+  })();
 
   const zenRow = (() => {
     const row = document.createElement('div');
@@ -244,7 +265,7 @@ export function attachSettingsPanel({ container, bridge = null, close } = {}) {
   addGroup('Paragraphs & Spacing', [indentRow, gapRow]);
   addGroup('Page Margins', [marginRow]);
   addGroup('Modes & Appearance', [themeRow, typewriterRow, focusRow, dimRow, zenRow]);
-  addGroup('Behavior & Audio', [spellcheckRow, smartRow, autosaveRow, audioRow, statusRow]);
+  addGroup('Behavior & Audio', [spellcheckRow, smartRow, autosaveRow, audioRow, statusRow, sessionStatsRow, resetSessionRow]);
 
   const versionFooter = attachVersionFooter({ container: body, bridge, close });
 
@@ -265,6 +286,7 @@ export function attachSettingsPanel({ container, bridge = null, close } = {}) {
     autosaveRow.set(Boolean(config.autosave));
     audioRow.set(!config.muted);
     statusRow.set(Boolean(config.statusBar));
+    sessionStatsRow.set(Boolean(config.sessionStats));
     zenRow.set(isZen());
   }
 

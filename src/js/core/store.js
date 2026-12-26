@@ -20,6 +20,7 @@
  *   smartTypography boolean (default true)
  *   autosave        boolean (default true; bound files only)
  *   statusBar       boolean (default true)
+ *   sessionStats    boolean (default false; show session word/time gains)
  */
 
 import { emitter } from './emitter.js';
@@ -44,6 +45,7 @@ export const DEFAULT_CONFIG = Object.freeze({
   smartTypography: true,
   autosave: true,
   statusBar: true,
+  sessionStats: false,
 });
 
 const LENGTH_LIMITS = {
@@ -58,7 +60,7 @@ const RANGES = {
   dim: [0.1, 0.9],
 };
 
-const BOOLEAN_KEYS = ['typewriter', 'muted', 'spellcheck', 'smartTypography', 'autosave', 'statusBar'];
+const BOOLEAN_KEYS = ['typewriter', 'muted', 'spellcheck', 'smartTypography', 'autosave', 'statusBar', 'sessionStats'];
 
 const THEMES = new Set(['auto', 'light', 'dark']);
 const FOCUS_UNITS = new Set(['paragraph', 'sentence', 'off']);

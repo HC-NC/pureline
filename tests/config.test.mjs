@@ -40,6 +40,12 @@ test('statusBar defaults to true and only accepts booleans', () => {
   assert.equal(sanitizeConfig({ statusBar: 'yes' }).statusBar, true);
 });
 
+test('sessionStats defaults off and only accepts booleans', () => {
+  assert.equal(DEFAULT_CONFIG.sessionStats, false);
+  assert.equal(sanitizeConfig({ sessionStats: true }).sessionStats, true);
+  assert.equal(sanitizeConfig({ sessionStats: 'yes' }).sessionStats, false);
+});
+
 test('legacy topPadding is dropped from persisted config', () => {
   const config = sanitizeConfig({ topPadding: 40, lineHeight: 1.7 });
   assert.equal('topPadding' in config, false);

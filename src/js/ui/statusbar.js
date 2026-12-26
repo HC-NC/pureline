@@ -7,6 +7,7 @@
 import { emitter } from '../core/emitter.js';
 import { store } from '../core/store.js';
 import { computeStats, formatStats } from '../editor/stats.js';
+import { createSessionTracker, formatSessionStats } from '../editor/session-stats.js';
 
 export function attachStatusbar({ editor, store: configStore = store } = {}) {
   const app = document.getElementById('app');
@@ -26,6 +27,7 @@ export function attachStatusbar({ editor, store: configStore = store } = {}) {
   }
 
   let frame = 0;
+  const tracker = createSessionTracker();
 
   function currentText() {
     if (editor && typeof editor.getText === 'function') return editor.getText();
@@ -35,7 +37,12 @@ export function attachStatusbar({ editor, store: configStore = store } = {}) {
 
   function render() {
     frame = 0;
-    textEl.textContent = formatStats(computeStats(currentText()));
+    const text = currentText();
+    let line = formatStats(computeStats(text));
+    if (configStore.get('sessionStats')) {
+      line += ` \u00b7 ${formatSessionStats(tracker.snapshot(text))}`;
+    }
+    textEl.textContent = line;
   }
 
   function schedule() {
@@ -48,11 +55,25 @@ export function attachStatusbar({ editor, store: configStore = store } = {}) {
   }
 
   const offs = [
-    emitter.on('editor:change', schedule),
-    emitter.on('editor:load', schedule),
-    emitter.on('config', (config) => syncVisibility(config)),
+    emitter.on('editor:change', () => {
+      tracker.noteInput();
+      schedule();
+    }),
+    emitter.on('editor:load', () => {
+      tracker.reset(currentText());
+      schedule();
+    }),
+    emitter.on('session-stats:reset', () => {
+      tracker.reset(currentText());
+      schedule();
+    }),
+    emitter.on('config', (config) => {
+      syncVisibility(config);
+      schedule();
+    }),
   ];
 
+  tracker.reset(currentText());
   syncVisibility();
   render();
 

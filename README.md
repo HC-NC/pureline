@@ -67,6 +67,9 @@ Download `Pureline-android.apk` from the release and install it (allow
   files, plus an idle autosave toggle and crash-recovery drafts.
 - Recent-files list (last 8 opened/saved files).
 - Caret focus lands in the first paragraph on boot, New, Open, and recent open.
+- Optional session gains in the status bar: word delta against the document's
+  load baseline and active writing time (gaps over 60 s excluded). Enable
+  "Session gains" in Settings; "Reset session" re-baselines on demand.
 
 ## Storage locations
 
