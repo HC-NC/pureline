@@ -21,6 +21,11 @@
   --inset-bottom: var(--safe-bottom);
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
+  /* Translucent chrome: labels sit on a solid paper band, and the fade/blur
+     extends past the bar's own box so scrolled text dissolves gently instead
+     of showing through the labels. */
+  --bar-fade: 18px;
+  --bar-blur: 14px;
   --topbar-h: calc(var(--inset-top) + 46px);
   --statusbar-h: calc(26px + var(--inset-bottom));
   --editor-edge: 20px;
