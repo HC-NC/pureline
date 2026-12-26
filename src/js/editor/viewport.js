@@ -11,18 +11,24 @@
  * bottom safe-area inset above the keyboard.
  *
  * Emits 'viewport:resize' { height, width, top } on the shared bus after each
- * update (coalesced to one animation frame).
+ * update (coalesced to one animation frame). Once the geometry stops changing
+ * for SETTLE_MS it also emits 'viewport:settled' { height, width, top } so
+ * listeners can recompute layout after iOS has finished its multi-step
+ * keyboard animation.
  */
 
 import { emitter } from '../core/emitter.js';
 
 const KEYBOARD_GAP = 80;
+const SETTLE_MS = 120;
 
 export function attachViewport() {
   const root = document.documentElement;
   const vv = window.visualViewport;
   let frame = 0;
   let baseline = 0;
+  let settleTimer = 0;
+  let lastGeometry = '';
 
   function apply() {
     frame = 0;
@@ -38,7 +44,17 @@ export function attachViewport() {
     root.style.setProperty('--vvh', `${height}px`);
     root.style.setProperty('--vvw', `${width}px`);
     root.style.setProperty('--vv-top', `${top}px`);
-    emitter.emit('viewport:resize', { height, width, top });
+    const detail = { height, width, top };
+    emitter.emit('viewport:resize', detail);
+
+    const geometry = `${height}:${width}:${top}:${keyboard ? 1 : 0}`;
+    if (geometry === lastGeometry) return;
+    lastGeometry = geometry;
+    if (settleTimer) window.clearTimeout(settleTimer);
+    settleTimer = window.setTimeout(() => {
+      settleTimer = 0;
+      emitter.emit('viewport:settled', detail);
+    }, SETTLE_MS);
   }
 
   function schedule() {
@@ -61,6 +77,8 @@ export function attachViewport() {
 
   return () => {
     if (frame) window.cancelAnimationFrame(frame);
+    if (settleTimer) window.clearTimeout(settleTimer);
+    settleTimer = 0;
     if (vv) {
       vv.removeEventListener('resize', schedule);
       vv.removeEventListener('scroll', schedule);
