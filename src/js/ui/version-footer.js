@@ -9,6 +9,42 @@ const REPO = 'HC-NC/pureline';
 const RELEASE_API = `https://api.github.com/repos/${REPO}/releases/latest`;
 const UPDATE_TIMEOUT_MS = 4000;
 const STATUS_CLEAR_MS = 4000;
+const HTTP_URL = /^https?:\/\//i;
+
+function tauriInternals(win) {
+  const internals = win && win.__TAURI_INTERNALS__;
+  return internals && typeof internals.invoke === 'function' ? internals : null;
+}
+
+/** True when external links must be routed through Tauri's opener plugin. */
+export function canOpenExternally({ bridge = null, win = null } = {}) {
+  if (bridge && bridge.kind === 'tauri' && typeof bridge.openExternal === 'function') return true;
+  return Boolean(tauriInternals(win));
+}
+
+/**
+ * Opens an http(s) URL in the system browser when running under Tauri.
+ * Returns false when the default anchor navigation should be used instead
+ * (standard browsers / Safari / Scriptable).
+ */
+export function openExternalUrl({ url, bridge = null, win = null } = {}) {
+  const target = String(url == null ? '' : url).trim();
+  if (!HTTP_URL.test(target)) return false;
+  try {
+    if (bridge && bridge.kind === 'tauri' && typeof bridge.openExternal === 'function') {
+      Promise.resolve(bridge.openExternal(target)).catch(() => {});
+      return true;
+    }
+    const internals = tauriInternals(win);
+    if (internals) {
+      Promise.resolve(internals.invoke('plugin:opener|open_url', { url: target })).catch(() => {});
+      return true;
+    }
+  } catch (err) {
+    /* fall back to the browser link */
+  }
+  return false;
+}
 
 /** Semver-ish numeric comparison; returns >0 when a is newer than b. */
 export function compareVersions(a, b) {
@@ -64,6 +100,19 @@ export function attachVersionFooter({ container, bridge = null, close } = {}) {
     (bridge && bridge.kind === 'scriptable')
     || (typeof window !== 'undefined' && window.__purelineHost === 'scriptable')
   );
+  const win = typeof window !== 'undefined' ? window : null;
+
+  function externalLink(url, className, text) {
+    const link = el('a', className, text);
+    link.href = url;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.addEventListener('click', (event) => {
+      if (!canOpenExternally({ bridge, win })) return;
+      if (openExternalUrl({ url, bridge, win })) event.preventDefault();
+    });
+    return link;
+  }
 
   const section = el('section', 'version-footer');
   const row = el('div', 'version-footer__row');
@@ -74,14 +123,8 @@ export function attachVersionFooter({ container, bridge = null, close } = {}) {
   const status = el('p', 'version-footer__status', '');
   status.setAttribute('aria-live', 'polite');
   const meta = el('div', 'version-footer__meta');
-  const developer = el('a', 'version-footer__meta-link', 'HC-NC');
-  developer.href = `https://github.com/${REPO.split('/')[0]}`;
-  developer.target = '_blank';
-  developer.rel = 'noopener';
-  const license = el('a', 'version-footer__meta-link', 'GPL-3.0');
-  license.href = `https://github.com/${REPO}/blob/main/LICENSE`;
-  license.target = '_blank';
-  license.rel = 'noopener';
+  const developer = externalLink(`https://github.com/${REPO.split('/')[0]}`, 'version-footer__meta-link', 'HC-NC');
+  const license = externalLink(`https://github.com/${REPO}/blob/main/LICENSE`, 'version-footer__meta-link', 'GPL-3.0');
   meta.append(developer, license);
   section.append(row, status, meta);
   container.append(section);
@@ -111,11 +154,7 @@ export function attachVersionFooter({ container, bridge = null, close } = {}) {
   function showUpdateAvailable(tag, url) {
     clearStatus();
     status.textContent = 'Update available: ';
-    const link = el('a', 'version-footer__link', tag);
-    link.href = url;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    status.append(link);
+    status.append(externalLink(url, 'version-footer__link', tag));
   }
 
   function signalNativeUpdate() {
