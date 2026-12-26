@@ -130,23 +130,31 @@ export function locateOffset(editor, offset) {
   return { paragraph: last, paragraphIndex: lastIndex, charOffset: paragraphText(last).length };
 }
 
+/** All descendant text nodes of p in document order (inline markup aware). */
+function descendantTextNodes(p) {
+  const out = [];
+  const walk = (node) => {
+    for (const child of node.childNodes) {
+      if (child.nodeType === TEXT_NODE) out.push(child);
+      else if (child.nodeType === ELEMENT_NODE && child.tagName !== 'BR') walk(child);
+    }
+  };
+  walk(p);
+  return out;
+}
+
 /** DOM boundary point for a logical character offset within p. */
 function textPoint(p, charOffset) {
   const target = clamp(Math.floor(charOffset) || 0, 0, paragraphText(p).length);
-  const only = p.childNodes.length === 1 ? p.firstChild : null;
-  if (only && only.nodeType === ELEMENT_NODE && only.tagName === 'BR') {
-    return { node: p, offset: 0 };
-  }
+  const nodes = descendantTextNodes(p);
+  if (nodes.length === 0) return { node: p, offset: 0 };
   let remaining = target;
-  for (const node of p.childNodes) {
-    if (node.nodeType !== TEXT_NODE) continue;
+  for (const node of nodes) {
     if (remaining <= node.data.length) return { node, offset: remaining };
     remaining -= node.data.length;
   }
-  let last = p.lastChild;
-  while (last && last.nodeType !== TEXT_NODE) last = last.previousSibling;
-  if (last) return { node: last, offset: last.data.length };
-  return { node: p, offset: 0 };
+  const last = nodes[nodes.length - 1];
+  return { node: last, offset: last.data.length };
 }
 
 /**
@@ -184,10 +192,10 @@ export function setCaret(editor, p, offset) {
   if (only && only.nodeType === ELEMENT_NODE && only.tagName === 'BR') {
     range.setStart(p, 0);
   } else {
+    const nodes = descendantTextNodes(p);
     let remaining = target;
     let placed = false;
-    for (const node of p.childNodes) {
-      if (node.nodeType !== TEXT_NODE) continue;
+    for (const node of nodes) {
       if (remaining <= node.data.length) {
         range.setStart(node, remaining);
         placed = true;
@@ -196,8 +204,7 @@ export function setCaret(editor, p, offset) {
       remaining -= node.data.length;
     }
     if (!placed) {
-      let last = p.lastChild;
-      while (last && last.nodeType !== TEXT_NODE) last = last.previousSibling;
+      const last = nodes.length > 0 ? nodes[nodes.length - 1] : null;
       if (last) range.setStart(last, last.data.length);
       else range.setStart(p, 0);
     }
