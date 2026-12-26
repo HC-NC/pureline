@@ -1,0 +1,399 @@
+/**
+ * context-menu.js -- floating Apple-style callout with formatting toggles and
+ * Find. Triggered by right-click on desktop and long-press / text selection on
+ * touch. Menu buttons never take focus or selection away from the editor.
+ */
+
+import { emitter } from '../core/emitter.js';
+import { getSelectionInfo } from '../editor/caret.js';
+
+const MARGIN = 8;
+const GAP = 10;
+const LONG_PRESS_MS = 420;
+const TOUCH_SLOP = 10;
+
+/** Clamps a point-anchored menu inside the viewport. */
+export function clampPointPosition({
+  x,
+  y,
+  menuWidth,
+  menuHeight,
+  viewportWidth,
+  viewportHeight,
+  margin = MARGIN,
+} = {}) {
+  const maxLeft = Math.max(margin, viewportWidth - menuWidth - margin);
+  const maxTop = Math.max(margin, viewportHeight - menuHeight - margin);
+  return {
+    left: Math.min(Math.max(x - menuWidth / 2, margin), maxLeft),
+    top: Math.min(Math.max(y, margin), maxTop),
+  };
+}
+
+/** Positions a selection-anchored bar above the rect (or below when no room). */
+export function positionNearRect({
+  rect,
+  menuWidth,
+  menuHeight,
+  viewportWidth,
+  viewportHeight,
+  margin = MARGIN,
+  gap = GAP,
+} = {}) {
+  const centerX = rect.left + rect.width / 2;
+  const maxLeft = Math.max(margin, viewportWidth - menuWidth - margin);
+  const left = Math.min(Math.max(centerX - menuWidth / 2, margin), maxLeft);
+  let top = rect.top - menuHeight - gap;
+  let placement = 'above';
+  if (top < margin) {
+    top = rect.bottom + gap;
+    placement = 'below';
+  }
+  const maxTop = Math.max(margin, viewportHeight - menuHeight - margin);
+  top = Math.min(Math.max(top, margin), maxTop);
+  return { left, top, placement };
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+const ITEMS = [
+  { id: 'bold', label: 'Bold', glyph: 'B', hint: 'B', mark: 'bold' },
+  { id: 'italic', label: 'Italic', glyph: 'I', hint: 'I', mark: 'italic' },
+  { id: 'underline', label: 'Underline', glyph: 'U', hint: 'U', mark: 'underline' },
+  { id: 'accent', label: 'Accent', glyph: 'A', hint: '\u21e7H', mark: 'accent' },
+  { id: 'find', label: 'Find', glyph: '\u2315', hint: 'F', action: 'find' },
+];
+
+export function attachContextMenu({ editor, editorApi = null, onFormat, onFind } = {}) {
+  if (!editor) return null;
+
+  const menu = el('div', 'context-menu');
+  menu.id = 'context-menu';
+  menu.hidden = true;
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', 'Text actions');
+  menu.dataset.open = 'false';
+
+  const buttons = [];
+  function build() {
+    for (const item of ITEMS) {
+      if (item.action === 'find') {
+        const sep = el('span', 'context-menu__sep');
+        sep.setAttribute('aria-hidden', 'true');
+        menu.appendChild(sep);
+      }
+      const button = el('button', 'context-menu__item');
+      button.type = 'button';
+      button.dataset.id = item.id;
+      button.setAttribute('role', item.mark ? 'menuitemcheckbox' : 'menuitem');
+      if (item.mark) button.setAttribute('aria-checked', 'false');
+      button.setAttribute('aria-label', item.label);
+      button.title = `${item.label} (${item.hint})`;
+      const glyph = el('span', 'context-menu__glyph', item.glyph);
+      glyph.setAttribute('aria-hidden', 'true');
+      if (item.mark === 'italic') glyph.classList.add('context-menu__glyph--italic');
+      if (item.mark === 'underline') glyph.classList.add('context-menu__glyph--underline');
+      const label = el('span', 'context-menu__label', item.label);
+      button.append(glyph, label);
+      button.addEventListener('click', (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        activate(item);
+      });
+      menu.appendChild(button);
+      buttons.push({ button, item });
+    }
+  }
+  build();
+  const keepFocus = (event) => {
+    event.preventDefault();
+  };
+  menu.addEventListener('pointerdown', keepFocus);
+  menu.addEventListener('mousedown', keepFocus);
+  menu.addEventListener('touchstart', keepFocus, { passive: false });
+  (document.body || document.documentElement).appendChild(menu);
+
+  let open = false;
+  let pinned = false;
+  let cursor = 0;
+  let touchMode = false;
+  let downInfo = null;
+  let longPressTimer = 0;
+  let selectionTimer = 0;
+
+  function syncMarks() {
+    if (!editorApi || typeof editorApi.activeMarks !== 'function') return;
+    const marks = editorApi.activeMarks();
+    for (const { button, item } of buttons) {
+      if (!item.mark) continue;
+      button.setAttribute('aria-checked', marks[item.mark] ? 'true' : 'false');
+    }
+  }
+
+  function place(position) {
+    menu.style.left = `${Math.round(position.left)}px`;
+    menu.style.top = `${Math.round(position.top)}px`;
+  }
+
+  function showAtPoint(x, y, source) {
+    hide();
+    menu.hidden = false;
+    menu.dataset.open = 'true';
+    menu.style.left = '0px';
+    menu.style.top = '0px';
+    const vw = window.innerWidth;
+    const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+    const pos = clampPointPosition({
+      x,
+      y,
+      menuWidth: menu.offsetWidth,
+      menuHeight: menu.offsetHeight,
+      viewportWidth: vw,
+      viewportHeight: vh,
+    });
+    place(pos);
+    open = true;
+    pinned = source === 'long-press';
+    touchMode = source !== 'contextmenu';
+    syncMarks();
+  }
+
+  function showAtRect(rect, source) {
+    hide();
+    menu.hidden = false;
+    menu.dataset.open = 'true';
+    menu.style.left = '0px';
+    menu.style.top = '0px';
+    const vw = window.innerWidth;
+    const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight;
+    const pos = positionNearRect({
+      rect,
+      menuWidth: menu.offsetWidth,
+      menuHeight: menu.offsetHeight,
+      viewportWidth: vw,
+      viewportHeight: vh,
+    });
+    place(pos);
+    menu.dataset.placement = pos.placement;
+    open = true;
+    pinned = source === 'long-press';
+    touchMode = true;
+    syncMarks();
+  }
+
+  function hide() {
+    if (longPressTimer) {
+      window.clearTimeout(longPressTimer);
+      longPressTimer = 0;
+    }
+    if (!open && menu.hidden) return;
+    open = false;
+    pinned = false;
+    menu.hidden = true;
+    menu.dataset.open = 'false';
+    delete menu.dataset.placement;
+  }
+
+  function activate(item) {
+    if (item.mark) {
+      if (typeof onFormat === 'function') onFormat(item.mark);
+      syncMarks();
+      return;
+    }
+    if (item.action === 'find') {
+      hide();
+      if (typeof onFind === 'function') onFind();
+    }
+  }
+
+  function onContextMenu(event) {
+    if (!event.target || !editor.contains(event.target)) return;
+    event.preventDefault();
+    // Collapse a stale selection to the click point if the click is elsewhere.
+    const sel = window.getSelection();
+    if (sel && sel.rangeCount > 0 && !sel.isCollapsed && sel.anchorNode && editor.contains(sel.anchorNode)) {
+      showAtPoint(event.clientX, event.clientY, 'contextmenu');
+      return;
+    }
+    if (sel && sel.rangeCount > 0 && !sel.isCollapsed) {
+      const rect = sel.getRangeAt(0).getBoundingClientRect();
+      showAtRect(rect, 'contextmenu');
+      return;
+    }
+    showAtPoint(event.clientX, event.clientY, 'contextmenu');
+  }
+
+  function selectionRect() {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return null;
+    const rect = sel.getRangeAt(0).getBoundingClientRect();
+    if (rect && rect.height > 0) return rect;
+    const p = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement);
+    if (p && p.getBoundingClientRect) {
+      const pr = p.getBoundingClientRect();
+      if (pr.height > 0) return { left: pr.left, right: pr.left, top: pr.top, bottom: pr.top + 20, width: 0, height: 20 };
+    }
+    return null;
+  }
+
+  function onPointerDown(event) {
+    if (event.target && menu.contains(event.target)) return;
+    if (event.pointerType === 'mouse') {
+      touchMode = false;
+      hide();
+      return;
+    }
+    touchMode = true;
+    if (!event.target || !editor.contains(event.target)) {
+      hide();
+      return;
+    }
+    downInfo = {
+      pointerId: event.pointerId,
+      x: event.clientX,
+      y: event.clientY,
+      time: Date.now(),
+    };
+    if (longPressTimer) window.clearTimeout(longPressTimer);
+    longPressTimer = window.setTimeout(() => {
+      longPressTimer = 0;
+      if (!downInfo) return;
+      const info = downInfo;
+      downInfo = null;
+      const rect = selectionRect() || {
+        left: info.x - 1,
+        right: info.x + 1,
+        top: info.y,
+        bottom: info.y,
+        width: 2,
+        height: 18,
+      };
+      showAtRect(rect, 'long-press');
+    }, LONG_PRESS_MS);
+  }
+
+  function onPointerMove(event) {
+    if (!downInfo || event.pointerId !== downInfo.pointerId) return;
+    const dx = event.clientX - downInfo.x;
+    const dy = event.clientY - downInfo.y;
+    if (Math.sqrt(dx * dx + dy * dy) > TOUCH_SLOP) {
+      downInfo = null;
+      if (longPressTimer) {
+        window.clearTimeout(longPressTimer);
+        longPressTimer = 0;
+      }
+    }
+  }
+
+  function onPointerUp() {
+    downInfo = null;
+    if (longPressTimer) {
+      window.clearTimeout(longPressTimer);
+      longPressTimer = 0;
+    }
+  }
+
+  function onSelectionChange() {
+    if (!touchMode) {
+      if (open) syncMarks();
+      return;
+    }
+    if (selectionTimer) window.clearTimeout(selectionTimer);
+    selectionTimer = window.setTimeout(() => {
+      selectionTimer = 0;
+      if (!open && !pinned) {
+        const sel = window.getSelection();
+        if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;
+        if (!sel.anchorNode || !editor.contains(sel.anchorNode)) return;
+        if (document.activeElement !== editor && !editor.contains(document.activeElement)) return;
+        const rect = selectionRect();
+        if (rect) showAtRect(rect, 'selection');
+        return;
+      }
+      if (open && !pinned) {
+        const info = getSelectionInfo(editor);
+        if (!info || info.collapsed) {
+          hide();
+          return;
+        }
+        const rect = selectionRect();
+        if (rect) showAtRect(rect, 'selection');
+      } else if (open && pinned) {
+        const sel = window.getSelection();
+        if (sel && sel.rangeCount === 0) hide();
+      }
+    }, 140);
+  }
+
+  function onKeyDown(event) {
+    if (!open) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      hide();
+      return;
+    }
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      event.preventDefault();
+      const dir = event.key === 'ArrowRight' ? 1 : -1;
+      cursor = (cursor + dir + buttons.length) % buttons.length;
+      buttons[cursor].button.focus({ preventScroll: true });
+      return;
+    }
+    if (event.key === 'Home') {
+      event.preventDefault();
+      cursor = 0;
+      buttons[0].button.focus({ preventScroll: true });
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      cursor = buttons.length - 1;
+      buttons[buttons.length - 1].button.focus({ preventScroll: true });
+    }
+  }
+
+  const offs = [
+    emitter.on('editor:format', () => {
+      if (open) syncMarks();
+    }),
+    emitter.on('editor:change', () => {
+      if (open && !pinned && touchMode) hide();
+    }),
+    emitter.on('drawer:change', ({ side }) => {
+      if (side != null) hide();
+    }),
+  ];
+
+  editor.addEventListener('contextmenu', onContextMenu);
+  document.addEventListener('pointerdown', onPointerDown, true);
+  document.addEventListener('pointermove', onPointerMove, { passive: true });
+  document.addEventListener('pointerup', onPointerUp);
+  document.addEventListener('pointercancel', onPointerUp);
+  document.addEventListener('selectionchange', onSelectionChange);
+  window.addEventListener('keydown', onKeyDown, true);
+
+  return {
+    el: menu,
+    showAtPoint,
+    showAtRect,
+    hide,
+    isOpen: () => open,
+    destroy() {
+      hide();
+      if (selectionTimer) window.clearTimeout(selectionTimer);
+      for (const off of offs) off();
+      editor.removeEventListener('contextmenu', onContextMenu);
+      document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('pointermove', onPointerMove);
+      document.removeEventListener('pointerup', onPointerUp);
+      document.removeEventListener('pointercancel', onPointerUp);
+      document.removeEventListener('selectionchange', onSelectionChange);
+      window.removeEventListener('keydown', onKeyDown, true);
+      menu.remove();
+    },
+  };
+}

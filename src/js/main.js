@@ -17,6 +17,7 @@ import { attachDrawerGestures } from './ui/drawer-gestures.js';
 import { attachFilesPanel } from './ui/files-panel.js';
 import { attachSettingsPanel } from './ui/settings-panel.js';
 import { attachFindBar } from './ui/find.js';
+import { attachContextMenu } from './ui/context-menu.js';
 import { attachZen } from './ui/zen.js';
 import { attachShortcuts } from './ui/shortcuts.js';
 import { applyModeClasses, isZen, setZen, toggleAudio, toggleFocus, toggleTypewriter } from './ui/modes.js';
@@ -96,6 +97,12 @@ function boot() {
   const statusbar = attachStatusbar({ editor, store });
   const findBar = attachFindBar({ editor });
   if (findBar) actions.find = () => findBar.toggle();
+  const contextMenu = attachContextMenu({
+    editor: article,
+    editorApi: editor,
+    onFormat: (mark) => { if (editor) editor.toggleMark(mark); },
+    onFind: () => actions.find(),
+  });
 
   let session = null;
   const recentUi = {
@@ -187,6 +194,7 @@ function boot() {
     filesPanel,
     settingsPanel,
     findBar,
+    contextMenu,
     zen,
     gestures,
     actions,
