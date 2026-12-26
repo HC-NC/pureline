@@ -151,9 +151,12 @@ export function attachDrawer({ panels = {}, scrim, editor }) {
     panel.dataset.dragging = 'true';
     panel.setAttribute('aria-hidden', 'false');
     setElementInert(panel, false);
-    panel.style.transform = side === 'files'
-      ? `translateX(${(-100 + clamped * 100).toFixed(2)}%)`
-      : `translateX(${(100 - clamped * 100).toFixed(2)}%)`;
+    // Floating sheets are inset from the edge: travel the full distance from
+    // their off-screen rest position so progress 0..1 tracks the finger 1:1.
+    const closedOffset = side === 'files'
+      ? -(panel.offsetLeft + panel.offsetWidth)
+      : window.innerWidth - panel.offsetLeft;
+    panel.style.transform = `translateX(${(closedOffset * (1 - clamped)).toFixed(2)}px)`;
     setScrim(true, clamped);
   }
 

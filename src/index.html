@@ -162,7 +162,7 @@
   <div class="scrim" id="drawer-scrim" data-visible="false" aria-hidden="true"></div>
 
   <aside
-    class="drawer drawer--left"
+    class="drawer drawer--left sheet"
     id="drawer-files"
     role="dialog"
     aria-modal="false"
@@ -171,11 +171,16 @@
     tabindex="-1"
     data-open="false"
   >
+    <div class="sheet__bar">
+      <span class="sheet__grabber" aria-hidden="true"></span>
+      <h2 class="sheet__title">Files</h2>
+      <button type="button" class="sheet__close" data-drawer-close>Done</button>
+    </div>
     <div id="files-panel"></div>
   </aside>
 
   <aside
-    class="drawer drawer--right"
+    class="drawer drawer--right sheet"
     id="drawer-settings"
     role="dialog"
     aria-modal="false"
@@ -184,6 +189,11 @@
     tabindex="-1"
     data-open="false"
   >
+    <div class="sheet__bar">
+      <span class="sheet__grabber" aria-hidden="true"></span>
+      <h2 class="sheet__title">Settings</h2>
+      <button type="button" class="sheet__close" data-drawer-close>Done</button>
+    </div>
     <div id="settings-panel"></div>
   </aside>
 
