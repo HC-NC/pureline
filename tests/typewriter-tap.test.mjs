@@ -106,3 +106,46 @@ test('pointerup without pointerdown is ignored', () => {
   clock.advance(1000);
   assert.equal(settled(), 0);
 });
+
+test('viewport geometry change during a tap re-arms the settle deadline', () => {
+  const { gate, clock, settled } = makeGate();
+  gate.down();
+  gate.up();
+  clock.advance(200);
+  // Keyboard/layout geometry changes while the tap caret is landing.
+  assert.equal(gate.geometry(), true);
+  clock.advance(319);
+  assert.equal(settled(), 0);
+  clock.advance(1);
+  assert.equal(settled(), 1);
+});
+
+test('geometry events debounce with selectionchange during the same tap', () => {
+  const { gate, clock, settled } = makeGate();
+  gate.down();
+  gate.up();
+  clock.advance(250);
+  assert.equal(gate.geometry(), true);
+  clock.advance(100);
+  assert.equal(gate.selection(), true);
+  // Selection settle window (90ms) is shorter than the geometry fallback.
+  clock.advance(89);
+  assert.equal(settled(), 0);
+  assert.equal(gate.geometry(), true);
+  clock.advance(319);
+  assert.equal(settled(), 0);
+  clock.advance(1);
+  assert.equal(settled(), 1);
+});
+
+test('geometry before pointerup is ignored and cancel clears the gate', () => {
+  const { gate, clock, settled } = makeGate();
+  gate.down();
+  assert.equal(gate.geometry(), false);
+  gate.up();
+  assert.equal(gate.geometry(), true);
+  gate.cancel();
+  clock.advance(1000);
+  assert.equal(settled(), 0);
+  assert.equal(gate.isPending(), false);
+});
