@@ -184,13 +184,28 @@ function mergeForward(editor, info) {
 }
 
 /** Attaches all editing listeners to the article. Returns a cleanup function. */
-export function attachInputRules(editor, { onChange }) {
+export function attachInputRules(editor, { onChange, onUndo, onRedo }) {
   let composing = false;
 
   const onKeydown = (event) => {
     if (event.defaultPrevented || event.isComposing || composing || event.keyCode === 229) return;
     if (MODIFIER_KEYS.has(event.key)) return;
     const command = hasCommandModifier(event);
+
+    if ((event.metaKey || event.ctrlKey) && !event.altKey) {
+      const lower = (event.key || '').toLowerCase();
+      if (lower === 'z') {
+        event.preventDefault();
+        if (event.shiftKey) { if (typeof onRedo === 'function') onRedo(); }
+        else if (typeof onUndo === 'function') onUndo();
+        return;
+      }
+      if (lower === 'y' && event.ctrlKey && !event.metaKey) {
+        event.preventDefault();
+        if (typeof onRedo === 'function') onRedo();
+        return;
+      }
+    }
 
     if (event.key === 'Escape') {
       clearPending(editor);
@@ -260,6 +275,13 @@ export function attachInputRules(editor, { onChange }) {
       if (applyDeletion(editor, type)) {
         onChange({ source: 'input', inputType: type });
       }
+      return;
+    }
+
+    if (type === 'historyUndo' || type === 'historyRedo') {
+      event.preventDefault();
+      if (type === 'historyUndo') { if (typeof onUndo === 'function') onUndo(); }
+      else if (typeof onRedo === 'function') onRedo();
       return;
     }
 
