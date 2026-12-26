@@ -55,7 +55,7 @@ jobs:
           - platform: ubuntu-22.04
             bundles: appimage
     runs-on: ${{ matrix.platform }}
-    timeout-minutes: 60
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
