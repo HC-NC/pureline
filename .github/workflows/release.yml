@@ -48,6 +48,7 @@ jobs:
           - platform: ubuntu-22.04
             bundles: appimage
     runs-on: ${{ matrix.platform }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -99,6 +100,7 @@ jobs:
 
   android:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     # The Android toolchain is the most environment-sensitive target; a failure
     # here must not block the web and desktop release assets.
     continue-on-error: true
@@ -175,6 +177,7 @@ jobs:
 
   ios:
     runs-on: macos-latest
+    timeout-minutes: 120
     # iOS is the most environment-sensitive target (Xcode project generation
     # and unsigned packaging); a failure here must not block the web, desktop
     # and Android release assets.
