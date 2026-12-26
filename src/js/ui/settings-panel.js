@@ -6,10 +6,10 @@
  */
 
 import { emitter } from '../core/emitter.js';
-import { store } from '../core/store.js';
+import { store, THEME_PRESETS, resolveTheme } from '../core/store.js';
 import { FONT_FAMILIES, LOCAL_FONT_PREFIX, sanitizeCustomFont } from '../core/fonts.js';
 import { isZen, toggleZen } from './modes.js';
-import { numberRow, segmentedRow, selectRow, toggleRow } from './controls.js';
+import { colorRow, numberRow, segmentedRow, selectRow, toggleRow } from './controls.js';
 import { attachVersionFooter } from './version-footer.js';
 
 const BASE_FONT_OPTIONS = FONT_FAMILIES.map((font) => ({ value: font.id, label: font.label }));
@@ -23,8 +23,38 @@ function parseEm(value, fallback) {
   return Number.isFinite(numeric) ? numeric : fallback;
 }
 
-function resolvedTheme() {
-  return document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light';
+const CUSTOM_COLOR_ROWS = [
+  { key: 'bg', label: 'Background' },
+  { key: 'text', label: 'Text' },
+  { key: 'muted', label: 'Muted text' },
+  { key: 'accent', label: 'Accent' },
+  { key: 'surface', label: 'Surface' },
+];
+
+const THEME_OPTIONS = [
+  { value: 'auto', label: 'Auto' },
+  { value: 'light', label: 'Light' },
+  { value: 'paper', label: 'Paper' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'oled', label: 'OLED' },
+  { value: 'custom', label: 'Custom' },
+];
+
+function selectTheme(value) {
+  const current = store.get();
+  if (value === 'custom' && current.theme !== 'custom') {
+    // Seed the custom builder from the theme currently on screen so entering
+    // Custom mode is not a jarring jump.
+    const preset = THEME_PRESETS[resolveTheme(current.theme)];
+    store.set({
+      theme: 'custom',
+      customTheme: preset
+        ? { bg: preset.bg, text: preset.text, muted: preset.muted, accent: preset.accent, surface: preset.surface }
+        : current.customTheme,
+    });
+    return;
+  }
+  store.set({ theme: value });
 }
 
 export function attachSettingsPanel({ container, bridge = null, close } = {}) {
@@ -144,14 +174,18 @@ export function attachSettingsPanel({ container, bridge = null, close } = {}) {
     onChange: (value) => store.set({ spellcheck: value }),
   });
 
-  const themeRow = segmentedRow({
+  const themeRow = selectRow({
     label: 'Theme',
-    options: [
-      { value: 'light', label: 'Light' },
-      { value: 'dark', label: 'Dark' },
-    ],
-    onChange: (value) => store.set({ theme: value }),
+    options: THEME_OPTIONS,
+    onChange: (value) => selectTheme(value),
   });
+  const customColorRows = CUSTOM_COLOR_ROWS.map(({ key, label }) => colorRow({
+    label,
+    onChange: (value) => {
+      const current = store.get();
+      store.set({ customTheme: { ...current.customTheme, [key]: value } });
+    },
+  }));
   const typewriterRow = toggleRow({
     label: 'Typewriter mode',
     onChange: (value) => store.set({ typewriter: value }),
@@ -259,12 +293,15 @@ export function attachSettingsPanel({ container, bridge = null, close } = {}) {
     for (const row of rows) panel.append(row.el);
     section.append(heading, panel);
     body.append(section);
+    return section;
   }
 
   addGroup('Typography', [fontRow, customFontRow, sizeRow, lineHeightRow], true);
   addGroup('Paragraphs & Spacing', [indentRow, gapRow]);
   addGroup('Page Margins', [marginRow]);
   addGroup('Modes & Appearance', [themeRow, typewriterRow, focusRow, dimRow, zenRow]);
+  const customGroup = addGroup('Custom Theme', customColorRows);
+  customGroup.dataset.group = 'custom-theme';
   addGroup('Behavior & Audio', [spellcheckRow, smartRow, autosaveRow, audioRow, statusRow, sessionStatsRow, resetSessionRow]);
 
   const versionFooter = attachVersionFooter({ container: body, bridge, close });
@@ -278,7 +315,10 @@ export function attachSettingsPanel({ container, bridge = null, close } = {}) {
     indentRow.set(parseEm(config.pIndent, 1.5));
     gapRow.set(parseEm(config.pGap, 0.25));
     spellcheckRow.set(Boolean(config.spellcheck));
-    themeRow.set(resolvedTheme());
+    themeRow.set(config.theme);
+    const custom = config.customTheme;
+    CUSTOM_COLOR_ROWS.forEach(({ key }, index) => customColorRows[index].set(custom[key]));
+    customGroup.hidden = config.theme !== 'custom';
     typewriterRow.set(Boolean(config.typewriter));
     focusRow.set(config.focusUnit === 'off' ? 'off' : 'paragraph');
     dimRow.set(Math.round(config.dim * 100));

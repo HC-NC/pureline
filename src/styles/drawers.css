@@ -295,6 +295,10 @@
   border-top: 1px solid var(--rule);
 }
 
+.settings-group[hidden] {
+  display: none;
+}
+
 .settings-group__toggle {
   display: flex;
   align-items: center;
@@ -475,6 +479,57 @@
 }
 
 .setting__btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.setting--color {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.color-field {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.color-field__picker {
+  width: 30px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  background: var(--bg);
+  cursor: pointer;
+}
+
+.color-field__picker::-webkit-color-swatch-wrapper {
+  padding: 2px;
+}
+
+.color-field__picker::-webkit-color-swatch {
+  border: 0;
+  border-radius: 4px;
+}
+
+.color-field__hex {
+  width: 5.4em;
+  padding: 0.3rem 0.4rem;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.color-field__picker:focus-visible,
+.color-field__hex:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }

@@ -4,6 +4,8 @@
  * onChange only for user interaction.
  */
 
+import { sanitizeHexColor } from '../core/store.js';
+
 let uid = 0;
 
 function nextId(prefix) {
@@ -166,6 +168,77 @@ export function selectRow({ label, options = [], value, onChange }) {
   setOptions(options);
   row.append(labelEl, select);
   return { el: row, set, setOptions };
+}
+
+/**
+ * Color picker row: a native color swatch plus an editable hex field. Only
+ * valid #rgb/#rrggbb values are committed; invalid hex text reverts.
+ */
+export function colorRow({ label, value = '#000000', onChange }) {
+  const row = el('div', 'setting setting--color');
+  const labelEl = el('span', 'setting__label', label);
+  const id = nextId('color');
+  labelEl.id = id;
+
+  const wrap = el('div', 'color-field');
+  const picker = el('input', 'color-field__picker');
+  picker.type = 'color';
+  picker.setAttribute('aria-labelledby', id);
+  const hex = el('input', 'color-field__hex');
+  hex.type = 'text';
+  hex.inputMode = 'text';
+  hex.maxLength = 7;
+  hex.spellcheck = false;
+  hex.autocomplete = 'off';
+  hex.setAttribute('aria-labelledby', id);
+
+  let current = sanitizeHexColor(value) || '#000000';
+
+  function set(next) {
+    const clean = sanitizeHexColor(next) || current;
+    current = clean;
+    if (document.activeElement !== picker) picker.value = clean;
+    if (document.activeElement !== hex) hex.value = clean;
+  }
+
+  function commit(next, source) {
+    const clean = sanitizeHexColor(next);
+    if (!clean) {
+      hex.value = current;
+      picker.value = current;
+      return;
+    }
+    current = clean;
+    picker.value = clean;
+    hex.value = clean;
+    if (source === 'picker' && typeof onChange === 'function') onChange(clean);
+  }
+
+  picker.addEventListener('input', () => commit(picker.value, 'picker'));
+  hex.addEventListener('change', () => {
+    const clean = sanitizeHexColor(hex.value);
+    if (!clean) {
+      hex.value = current;
+      return;
+    }
+    hex.value = clean;
+    if (clean !== current) {
+      current = clean;
+      picker.value = clean;
+      if (typeof onChange === 'function') onChange(clean);
+    }
+  });
+  hex.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault();
+      hex.blur();
+    }
+  });
+
+  set(value);
+  wrap.append(picker, hex);
+  row.append(labelEl, wrap);
+  return { el: row, set };
 }
 
 export function segmentedRow({ label, options = [], value, onChange }) {
