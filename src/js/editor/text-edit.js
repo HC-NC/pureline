@@ -1,19 +1,25 @@
 /**
- * text-edit.js — inserts logical plain text over the current selection.
- * Multi-line text becomes paragraph blocks; everything is built with DOM
- * nodes (never innerHTML) and the caret is restored at the logical end of the
- * inserted text.
+ * text-edit.js -- inserts literal plain text over the current selection while
+ * preserving inline run marks. Multi-line text becomes paragraph blocks.
+ * Inserted text is always literal: marker characters are never parsed into
+ * formatting here.
  */
 
-import { createParagraph, getParagraphs, paragraphText, setParagraphText } from './paragraphs.js';
+import { createParagraph, getParagraphs } from './paragraphs.js';
+import { readRuns, renderParagraph } from './inline-dom.js';
+import { concatRuns, makeRun, markAt, plainLength, splitRuns } from './inline-model.js';
 import { getSelectionInfo, setCaret } from './caret.js';
 
+function insertedRuns(text, flags) {
+  return text ? [makeRun(text, flags)] : [];
+}
+
 /**
- * Replaces the selection (clamped to the editor) with plain text. If there is
- * no selection inside the editor, text is appended to the last paragraph.
+ * Replaces the selection (clamped to the editor) with literal text. If there
+ * is no selection inside the editor, text is appended to the last paragraph.
  * Returns true when the DOM was modified.
  */
-export function insertPlainText(editor, rawText) {
+export function insertPlainText(editor, rawText, options = {}) {
   const paragraphs = getParagraphs(editor);
   if (paragraphs.length === 0) return false;
 
@@ -27,11 +33,15 @@ export function insertPlainText(editor, rawText) {
     end = info.end;
   } else {
     const last = paragraphs[paragraphs.length - 1];
-    start = end = { paragraph: last, charOffset: paragraphText(last).length };
+    const length = plainLength(readRuns(last));
+    start = end = { paragraph: last, paragraphIndex: paragraphs.length - 1, charOffset: length };
   }
 
-  const before = paragraphText(start.paragraph).slice(0, start.charOffset);
-  const after = paragraphText(end.paragraph).slice(end.charOffset);
+  const startRuns = readRuns(start.paragraph);
+  const endRuns = start.paragraph === end.paragraph ? startRuns : readRuns(end.paragraph);
+  const startLeft = splitRuns(startRuns, start.charOffset)[0];
+  const endRight = splitRuns(endRuns, end.charOffset)[1];
+  const flags = options.flags || markAt(startRuns, start.charOffset);
 
   if (start.paragraph !== end.paragraph) {
     const all = getParagraphs(editor);
@@ -45,14 +55,23 @@ export function insertPlainText(editor, rawText) {
   let caretOffset;
 
   if (lines.length === 1) {
-    setParagraphText(start.paragraph, before + lines[0] + after);
-    caretOffset = before.length + lines[0].length;
+    const merged = concatRuns(
+      concatRuns(startLeft, insertedRuns(lines[0], flags)),
+      endRight,
+    );
+    renderParagraph(start.paragraph, merged);
+    caretOffset = plainLength(startLeft) + lines[0].length;
   } else {
-    setParagraphText(start.paragraph, before + lines[0]);
+    renderParagraph(start.paragraph, concatRuns(startLeft, insertedRuns(lines[0], flags)));
     let anchor = start.paragraph;
     for (let i = 1; i < lines.length; i += 1) {
       const isLast = i === lines.length - 1;
-      const p = createParagraph(isLast ? lines[i] + after : lines[i]);
+      const runs = concatRuns(
+        insertedRuns(lines[i], flags),
+        isLast ? endRight : [],
+      );
+      const p = createParagraph('');
+      renderParagraph(p, runs);
       anchor.after(p);
       anchor = p;
       caretParagraph = p;

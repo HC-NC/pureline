@@ -1,17 +1,19 @@
 /**
- * input-rules.js — keeps the editor inside the paragraph model while leaving
- * ordinary typing to the browser (so native undo, autocorrect, IME and
- * selection all keep working). Only structural/multi-line operations are
- * intercepted: Enter, Tab, boundary Backspace/Delete, paste/drop fallbacks,
- * rich-formatting commands, and post-input invariant repair.
+ * input-rules.js -- keeps the editor inside the paragraph/run model. Typing,
+ * deletion and formatting are driven through rich-edit.js so the run model is
+ * the single source of truth; structural operations (Enter, Tab, boundary
+ * merges, paste/drop) operate on runs while preserving marks. Literal marker
+ * characters are never promoted to formatting.
  */
 
 import { createParagraph, getParagraphs, isAllowedParagraphAttribute, normalizeEditor, paragraphText, setParagraphText } from './paragraphs.js';
-import { getCaretInfo, getSelectionInfo, restoreCaret, saveCaret, setCaret } from './caret.js';
+import { getSelectionInfo, restoreCaret, saveCaret, setCaret } from './caret.js';
+import { readRuns, renderParagraph } from './inline-dom.js';
+import { concatRuns, makeRun, plainLength, splitRuns } from './inline-model.js';
 import { insertPlainText } from './text-edit.js';
 import { sanitizePlainText } from './paste.js';
-import { applyTypographicInsert } from './typography.js';
 import { listContinuation } from './lists.js';
+import { getPending, clearPending, applyTextInput, applyDeletion } from './rich-edit.js';
 import { store } from '../core/store.js';
 
 const MODIFIER_KEYS = new Set(['Shift', 'Control', 'Alt', 'Meta', 'CapsLock', 'AltGraph']);
@@ -20,7 +22,35 @@ function hasCommandModifier(event) {
   return event.altKey || event.ctrlKey || event.metaKey;
 }
 
-/** True when the DOM has drifted from the <p> + text/single-<br> invariants. */
+const DELETE_TYPES = new Set([
+  'deleteContentBackward',
+  'deleteContentForward',
+  'deleteWordBackward',
+  'deleteWordForward',
+  'deleteSoftLineBackward',
+  'deleteSoftLineForward',
+  'deleteHardLineBackward',
+  'deleteHardLineForward',
+  'deleteByCut',
+  'deleteByDrag',
+]);
+
+function isCleanInline(el) {
+  for (const child of el.childNodes) {
+    if (child.nodeType === 3) continue;
+    if (child.nodeType !== 1) return false;
+    const tag = child.tagName;
+    if (tag !== 'STRONG' && tag !== 'EM' && tag !== 'U' && tag !== 'MARK') return false;
+    for (const attr of Array.from(child.attributes)) {
+      if (tag === 'MARK' && attr.name === 'class' && attr.value === 'pl-accent') continue;
+      return false;
+    }
+    if (!isCleanInline(child)) return false;
+  }
+  return true;
+}
+
+/** True when the DOM has drifted from the <p> + text/inline-run invariants. */
 export function needsRepair(editor) {
   if (editor.childNodes.length === 0) return true;
   for (const child of editor.childNodes) {
@@ -35,10 +65,20 @@ export function needsRepair(editor) {
       const only = kids[0];
       if (only.nodeType === 3) continue;
       if (only.nodeType === 1 && only.tagName === 'BR') continue;
-      return true;
     }
     for (const k of kids) {
-      if (k.nodeType !== 3) return true;
+      if (k.nodeType === 3) {
+        if (k.data.length === 0) return true;
+        continue;
+      }
+      if (k.nodeType !== 1) return true;
+      if (k.tagName === 'BR') return true;
+      if (k.tagName !== 'STRONG' && k.tagName !== 'EM' && k.tagName !== 'U' && k.tagName !== 'MARK') return true;
+      for (const attr of Array.from(k.attributes)) {
+        if (k.tagName === 'MARK' && attr.name === 'class' && attr.value === 'pl-accent') continue;
+        return true;
+      }
+      if (!isCleanInline(k)) return true;
     }
   }
   for (const p of editor.children) {
@@ -55,24 +95,29 @@ function repairEditor(editor) {
   restoreCaret(editor, saved);
 }
 
-/** Enter: replace the selection with a paragraph break at the selection start. */
+function setParagraphRuns(p, runs) {
+  renderParagraph(p, runs);
+}
+
+/** Enter: split at the selection, preserving inline marks on both sides. */
 function splitAtCaret(editor) {
   const info = getSelectionInfo(editor);
   if (!info) return false;
   const { start, end } = info;
-  const startText = paragraphText(start.paragraph);
-  const endText = paragraphText(end.paragraph);
   const all = getParagraphs(editor);
   const from = all.indexOf(start.paragraph);
   const to = all.indexOf(end.paragraph);
   if (from === -1 || to === -1) return false;
 
-  const before = startText.slice(0, start.charOffset);
-  const after = endText.slice(end.charOffset);
+  const startRuns = readRuns(start.paragraph);
+  const endRuns = start.paragraph === end.paragraph ? startRuns : readRuns(end.paragraph);
+  const left = splitRuns(startRuns, start.charOffset)[0];
+  const right = splitRuns(endRuns, end.charOffset)[1];
 
   for (let i = to; i > from; i -= 1) all[i].remove();
-  setParagraphText(start.paragraph, before);
-  const next = createParagraph(after);
+  setParagraphRuns(start.paragraph, left);
+  const next = createParagraph('');
+  setParagraphRuns(next, right);
   start.paragraph.after(next);
   setCaret(editor, next, 0);
   return true;
@@ -86,8 +131,9 @@ function handleEnter(editor) {
     const text = paragraphText(p);
     const continuation = listContinuation(text);
     if (continuation) {
+      const plain = (value) => (value ? [makeRun(value, {})] : []);
       if (continuation.isMarkerOnly) {
-        setParagraphText(p, '');
+        setParagraphRuns(p, []);
         const next = createParagraph('');
         p.after(next);
         setCaret(editor, next, 0);
@@ -95,8 +141,9 @@ function handleEnter(editor) {
       }
       const offset = selection.start.charOffset;
       if (offset >= continuation.prefix.length) {
-        setParagraphText(p, text.slice(0, offset));
-        const next = createParagraph(continuation.prefix + text.slice(offset));
+        setParagraphRuns(p, plain(text.slice(0, offset)));
+        const next = createParagraph('');
+        setParagraphRuns(next, plain(continuation.prefix + text.slice(offset)));
         p.after(next);
         setCaret(editor, next, continuation.prefix.length);
         return true;
@@ -113,11 +160,11 @@ function mergeBackward(editor, info) {
   if (index <= 0) return false;
   const previous = paragraphs[index - 1];
   const current = info.paragraph;
-  const previousText = paragraphText(previous);
-  const combined = previousText + paragraphText(current);
-  setParagraphText(previous, combined);
+  const prevRuns = readRuns(previous);
+  const offset = plainLength(prevRuns);
+  setParagraphRuns(previous, concatRuns(prevRuns, readRuns(current)));
   current.remove();
-  setCaret(editor, previous, previousText.length);
+  setCaret(editor, previous, offset);
   return true;
 }
 
@@ -128,10 +175,11 @@ function mergeForward(editor, info) {
   if (index >= paragraphs.length - 1) return false;
   const current = info.paragraph;
   const next = paragraphs[index + 1];
-  const currentText = paragraphText(current);
-  setParagraphText(current, currentText + paragraphText(next));
+  const currentRuns = readRuns(current);
+  const offset = plainLength(currentRuns);
+  setParagraphRuns(current, concatRuns(currentRuns, readRuns(next)));
   next.remove();
-  setCaret(editor, current, currentText.length);
+  setCaret(editor, current, offset);
   return true;
 }
 
@@ -143,6 +191,11 @@ export function attachInputRules(editor, { onChange }) {
     if (event.defaultPrevented || event.isComposing || composing || event.keyCode === 229) return;
     if (MODIFIER_KEYS.has(event.key)) return;
     const command = hasCommandModifier(event);
+
+    if (event.key === 'Escape') {
+      clearPending(editor);
+      return;
+    }
 
     if (event.key === 'Enter') {
       if (command) return;
@@ -161,10 +214,10 @@ export function attachInputRules(editor, { onChange }) {
     if (event.key === 'Backspace' || event.key === 'Delete') {
       if (command) return;
       const selection = getSelectionInfo(editor);
-      if (!selection || !selection.collapsed) return; // native range deletion, repaired on input
+      if (!selection || !selection.collapsed) return; // beforeinput handles range deletion
       const info = selection.start;
       const atStart = info.charOffset === 0;
-      const atEnd = info.charOffset === paragraphText(info.paragraph).length;
+      const atEnd = info.charOffset === plainLength(readRuns(info.paragraph));
       if (event.key === 'Backspace' && atStart && mergeBackward(editor, info)) {
         event.preventDefault();
         onChange({ source: 'merge-backward' });
@@ -185,23 +238,27 @@ export function attachInputRules(editor, { onChange }) {
       return;
     }
 
-    if (type === 'insertText' && typeof event.data === 'string' && event.data.length === 1) {
-      if (!store.get('smartTypography')) return;
-      const selection = getSelectionInfo(editor);
-      if (!selection || selection.start.paragraph !== selection.end.paragraph) return;
-      const paragraph = selection.start.paragraph;
-      const result = applyTypographicInsert({
-        paragraphText: paragraphText(paragraph),
-        start: selection.start.charOffset,
-        end: selection.end.charOffset,
-        data: event.data,
-        smart: true,
-      });
-      if (result) {
-        event.preventDefault();
-        setParagraphText(paragraph, result.text);
-        setCaret(editor, paragraph, result.caretOffset);
-        onChange({ source: 'smart-typography' });
+    if (type === 'insertText' || type === 'insertReplacementText') {
+      let data = event.data;
+      if (typeof data !== 'string') {
+        try {
+          data = event.dataTransfer ? event.dataTransfer.getData('text/plain') : null;
+        } catch (err) {
+          data = null;
+        }
+      }
+      if (typeof data !== 'string') return;
+      event.preventDefault();
+      if (applyTextInput(editor, data, { smart: Boolean(store.get('smartTypography')) })) {
+        onChange({ source: 'input', inputType: type });
+      }
+      return;
+    }
+
+    if (DELETE_TYPES.has(type)) {
+      event.preventDefault();
+      if (applyDeletion(editor, type)) {
+        onChange({ source: 'input', inputType: type });
       }
       return;
     }
@@ -227,6 +284,7 @@ export function attachInputRules(editor, { onChange }) {
 
   const onCompositionStart = () => {
     composing = true;
+    clearPending(editor);
   };
 
   const onCompositionEnd = () => {
