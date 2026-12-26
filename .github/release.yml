@@ -1,0 +1,24 @@
+# GitHub auto-generated release notes configuration.
+# Conventional Commit prefixes are used as labels to group changes; release
+# bump commits are excluded from the generated changelog.
+changelog:
+  exclude:
+    labels:
+      - "chore(release)"
+      - "chore(release):*"
+  categories:
+    - title: Features
+      labels:
+        - feat
+    - title: Bug Fixes
+      labels:
+        - fix
+    - title: UI & Documentation
+      labels:
+        - style
+        - docs
+        - refactor
+    - title: CI & Build
+      labels:
+        - ci
+        - build
