@@ -120,6 +120,72 @@ export function getCaretRect(article) {
 }
 
 /**
+ * Tap gate shared by the typewriter mode: pointerdown freezes motion, and the
+ * settle fires only once iOS has placed the caret (or a fallback deadline
+ * passes). selectionchange events after pointerup debounce the settle so the
+ * scroll never moves while the native tap selection is still landing.
+ */
+export function createTapGate({
+  settleDelay = 90,
+  fallbackDelay = 320,
+  schedule,
+  cancel,
+  onSettle,
+} = {}) {
+  const setTimer = schedule || ((fn, ms) => window.setTimeout(fn, ms));
+  const clearTimer = cancel || ((id) => window.clearTimeout(id));
+  let pending = false;
+  let released = false;
+  let timer = null;
+
+  function disarm() {
+    if (timer != null) {
+      clearTimer(timer);
+      timer = null;
+    }
+  }
+
+  function arm(ms) {
+    disarm();
+    timer = setTimer(() => {
+      timer = null;
+      pending = false;
+      released = false;
+      if (typeof onSettle === 'function') onSettle();
+    }, ms);
+  }
+
+  return {
+    down() {
+      pending = true;
+      released = false;
+      disarm();
+    },
+    up() {
+      if (!pending) return;
+      released = true;
+      arm(fallbackDelay);
+    },
+    selection() {
+      if (!pending || !released) return false;
+      arm(settleDelay);
+      return true;
+    },
+    cancel() {
+      pending = false;
+      released = false;
+      disarm();
+    },
+    isPending() {
+      return pending;
+    },
+    isReleased() {
+      return released;
+    },
+  };
+}
+
+/**
  * Attaches typewriter centring.
  * @param {{ editor: HTMLElement, scroller: HTMLElement, store: object }} deps
  */
@@ -130,8 +196,7 @@ export function attachTypewriter({ editor, scroller, store }) {
   let suppressed = false;
   let programmaticTop = null;
   let lastCaretKey = null;
-  let tapPending = false;
-  let tapTimer = 0;
+  const tapGate = createTapGate({ onSettle: () => resume() });
 
   function cancelFrame() {
     if (raf) {
@@ -220,6 +285,7 @@ export function attachTypewriter({ editor, scroller, store }) {
 
   /** Manual scrolling: stop fighting the finger/pointer until the user edits or moves the caret. */
   function suppress() {
+    tapGate.cancel();
     suppressed = true;
     tween = null;
     cancelFrame();
@@ -227,6 +293,7 @@ export function attachTypewriter({ editor, scroller, store }) {
 
   /** Typing, navigation, taps, and caret moves always resume centring immediately. */
   function resume() {
+    tapGate.cancel();
     suppressed = false;
     schedule();
   }
@@ -238,24 +305,23 @@ export function attachTypewriter({ editor, scroller, store }) {
     if (RESUME_KEYS.has(key) || (typeof key === 'string' && key.length === 1)) resume();
   };
 
+  // iOS WKWebView places the tap caret just after pointerup. Freeze any
+  // in-flight tween on pointerdown so the text cannot slide under the finger,
+  // then let the tap gate settle once the native selection has landed.
   const onPointerDown = (event) => {
     if (!editor.contains(event.target)) return;
-    tapPending = true;
-    if (tapTimer) window.clearTimeout(tapTimer);
-    tapTimer = 0;
+    tapGate.down();
+    tween = null;
+    cancelFrame();
   };
 
-  // iOS WKWebView places the tap caret just after pointerup. Do not re-centre
-  // (or fight the native selection) while the tap is settling; wait a beat,
-  // then smoothly centre the caret the system chose.
   const onPointerUp = (event) => {
     if (!editor.contains(event.target)) return;
-    if (tapTimer) window.clearTimeout(tapTimer);
-    tapTimer = window.setTimeout(() => {
-      tapTimer = 0;
-      tapPending = false;
-      if (editor.contains(event.target)) resume();
-    }, 80);
+    tapGate.up();
+  };
+
+  const onPointerCancel = () => {
+    tapGate.cancel();
   };
 
   const onSelectionChange = () => {
@@ -264,7 +330,11 @@ export function attachTypewriter({ editor, scroller, store }) {
     const key = `${info.paragraphIndex}:${info.charOffset}`;
     if (key === lastCaretKey) return;
     lastCaretKey = key;
-    if (tapPending) return; // let the native tap selection land first
+    if (tapGate.isPending()) {
+      // Let the native tap selection land before re-centring.
+      tapGate.selection();
+      return;
+    }
     resume();
   };
 
@@ -290,6 +360,7 @@ export function attachTypewriter({ editor, scroller, store }) {
   editor.addEventListener('keydown', onKeyDown);
   editor.addEventListener('pointerdown', onPointerDown);
   editor.addEventListener('pointerup', onPointerUp);
+  editor.addEventListener('pointercancel', onPointerCancel);
   document.addEventListener('selectionchange', onSelectionChange);
   scroller.addEventListener('scroll', onScroll, { passive: true });
   scroller.addEventListener('wheel', onWheel, { passive: true });
@@ -338,15 +409,12 @@ export function attachTypewriter({ editor, scroller, store }) {
     computeTarget: targetScrollTop,
     destroy() {
       cancelFrame();
-      if (tapTimer) {
-        window.clearTimeout(tapTimer);
-        tapTimer = 0;
-      }
-      tapPending = false;
+      tapGate.cancel();
       editor.removeEventListener('input', onEditorInput);
       editor.removeEventListener('keydown', onKeyDown);
       editor.removeEventListener('pointerdown', onPointerDown);
       editor.removeEventListener('pointerup', onPointerUp);
+      editor.removeEventListener('pointercancel', onPointerCancel);
       document.removeEventListener('selectionchange', onSelectionChange);
       scroller.removeEventListener('scroll', onScroll);
       scroller.removeEventListener('wheel', onWheel);
