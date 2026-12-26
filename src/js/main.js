@@ -67,6 +67,7 @@ function boot() {
     focus: () => toggleFocus(),
     audio: () => toggleAudio(),
     find: () => {},
+    format: (mark) => { if (editor) editor.toggleMark(mark); },
   };
 
   attachViewport();

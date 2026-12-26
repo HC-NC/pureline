@@ -184,7 +184,7 @@ function mergeForward(editor, info) {
 }
 
 /** Attaches all editing listeners to the article. Returns a cleanup function. */
-export function attachInputRules(editor, { onChange, onUndo, onRedo }) {
+export function attachInputRules(editor, { onChange, onUndo, onRedo, onFormat }) {
   let composing = false;
 
   const onKeydown = (event) => {
@@ -285,7 +285,15 @@ export function attachInputRules(editor, { onChange, onUndo, onRedo }) {
       return;
     }
 
-    if (type.startsWith('format') || type === 'insertOrderedList' || type === 'insertUnorderedList' || type === 'insertHorizontalRule') {
+    if (type.startsWith('format')) {
+      event.preventDefault();
+      const map = { formatBold: 'bold', formatItalic: 'italic', formatUnderline: 'underline' };
+      const mark = map[type];
+      if (mark && typeof onFormat === 'function') onFormat(mark);
+      return;
+    }
+
+    if (type === 'insertOrderedList' || type === 'insertUnorderedList' || type === 'insertHorizontalRule') {
       event.preventDefault();
       return;
     }

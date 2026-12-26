@@ -4,6 +4,8 @@
  *   Mod+S          save now
  *   Mod+O          open file
  *   Mod+F          find & replace
+ *   Mod+B/I/U      bold / italic / underline
+ *   Mod+Shift+H    accent text
  *   Alt+N          new file
  *   Mod+Shift+N    new file
  *   Mod+Shift+F    toggle focus mode
@@ -51,6 +53,24 @@ export function attachShortcuts({ actions = {}, onEscape } = {}) {
       event.preventDefault();
       if (typeof actions.find === 'function') actions.find();
       return;
+    }
+    const target = event.target;
+    const inEditor = !target || target === document.body
+      || (target.closest && Boolean(target.closest('#editor')));
+    if (inEditor && typeof actions.format === 'function') {
+      if (event.shiftKey && key === 'h') {
+        event.preventDefault();
+        actions.format('accent');
+        return;
+      }
+      if (!event.shiftKey) {
+        const mark = key === 'b' ? 'bold' : key === 'i' ? 'italic' : key === 'u' ? 'underline' : null;
+        if (mark) {
+          event.preventDefault();
+          actions.format(mark);
+          return;
+        }
+      }
     }
     if (!event.shiftKey) return;
 

@@ -20,6 +20,7 @@ import { attachPaste } from './paste.js';
 import { insertPlainText } from './text-edit.js';
 import { editorToText, setEditorText } from './serialize.js';
 import { createHistory } from './history.js';
+import { applyMark, activeMarks as readActiveMarks } from './editor-commands.js';
 
 export class Editor {
   constructor(el) {
@@ -35,6 +36,7 @@ export class Editor {
       onChange: onModification,
       onUndo: () => this.undo(),
       onRedo: () => this.redo(),
+      onFormat: (mark) => this.toggleMark(mark),
     }));
     this._cleanups.push(attachPaste(el, { onChange: onModification }));
     this._history.reset(this._captureState());
@@ -74,6 +76,19 @@ export class Editor {
     const key = typing ? `type:${state.start}` : '';
     this._history.record(state, { coalesce: typing, key });
     emitter.emit('editor:change', { editor: this, ...meta });
+  }
+
+  /** Toggles an inline mark at the selection (or a pending mark when collapsed). */
+  toggleMark(mark) {
+    const changed = applyMark(this.el, mark);
+    if (changed) this._recordChange({ source: 'format', mark });
+    emitter.emit('editor:format', { editor: this, mark });
+    return changed;
+  }
+
+  /** Effective marks at the current selection (for menu checkmarks). */
+  activeMarks() {
+    return readActiveMarks(this.el);
   }
 
   undo() {
