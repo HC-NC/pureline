@@ -210,23 +210,43 @@ jobs:
           CODE_SIGN_IDENTITY: ""
         run: |
           set -euo pipefail
-          PROJ=$(find src-tauri/gen/apple -maxdepth 2 -name '*.xcodeproj' -type d | head -n 1)
+          PROJ=$(find src-tauri/gen/apple -maxdepth 3 -name '*.xcodeproj' -type d | head -n 1)
           if [ -z "$PROJ" ]; then
             echo "No .xcodeproj generated under src-tauri/gen/apple" >&2
-            find src-tauri/gen/apple -maxdepth 2 -print >&2 || true
+            find src-tauri/gen/apple -maxdepth 3 -print >&2 || true
             exit 1
           fi
           echo "Using Xcode project: $PROJ"
           SCHEMES=$(xcodebuild -project "$PROJ" -list -json)
           echo "$SCHEMES"
           SCHEME=$(printf '%s' "$SCHEMES" | node -e '
+            const fs = require("fs");
             let raw = "";
             process.stdin.on("data", (chunk) => { raw += chunk; });
             process.stdin.on("end", () => {
-              const parsed = JSON.parse(raw);
+              const start = raw.indexOf("{");
+              const end = raw.lastIndexOf("}");
+              if (start === -1 || end <= start) process.exit(0);
+              let parsed;
+              try {
+                parsed = JSON.parse(raw.slice(start, end + 1));
+              } catch (err) {
+                process.stderr.write(`Could not parse xcodebuild -list -json: ${err.message}\n`);
+                process.exit(0);
+              }
               const project = parsed.project || parsed;
-              const schemes = (project && project.schemes) || [];
-              const picked = schemes.find((name) => /ios/i.test(name)) || schemes[0] || "";
+              const schemes = Array.isArray(project.schemes) ? project.schemes.map(String) : [];
+              let product = "";
+              try {
+                product = String(JSON.parse(fs.readFileSync("src-tauri/tauri.conf.json", "utf8")).productName || "").toLowerCase();
+              } catch (err) {
+                product = "";
+              }
+              const pick = (predicate) => schemes.find((name) => predicate(name));
+              const picked = pick((name) => product && name.toLowerCase() === `${product}_ios`)
+                || pick((name) => /_ios$/i.test(name))
+                || pick((name) => /ios/i.test(name))
+                || schemes[0] || "";
               process.stdout.write(picked);
             });
           ')
@@ -235,6 +255,7 @@ jobs:
             exit 1
           fi
           echo "Using Xcode scheme: $SCHEME"
+          rm -rf src-tauri/gen/apple/build
           xcodebuild \
             -project "$PROJ" \
             -scheme "$SCHEME" \
@@ -248,10 +269,17 @@ jobs:
       - name: Package unsigned IPA
         run: |
           set -euo pipefail
-          APP=$(find src-tauri/gen/apple/build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' -type d | head -n 1)
+          PRODUCTS=src-tauri/gen/apple/build/Build/Products
+          APP=$(find "$PRODUCTS" -type d -name '*.app' -path '*/Release-iphoneos/*' | head -n 1)
           if [ -z "$APP" ]; then
-            echo "No built .app found under Release-iphoneos" >&2
-            find src-tauri/gen/apple/build/Build/Products -maxdepth 2 -print >&2 || true
+            APP=$(find "$PRODUCTS" -type d -name '*.app' -path '*/Release*/*' | head -n 1)
+          fi
+          if [ -z "$APP" ]; then
+            APP=$(find "$PRODUCTS" -type d -name '*.app' | head -n 1)
+          fi
+          if [ -z "$APP" ] || [ ! -f "$APP/Info.plist" ]; then
+            echo "No built .app bundle with Info.plist found under $PRODUCTS" >&2
+            find "$PRODUCTS" -maxdepth 3 -print >&2 || true
             exit 1
           fi
           echo "Packaging app: $APP"
