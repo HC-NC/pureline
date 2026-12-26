@@ -78,11 +78,13 @@
 
 .drawer--left {
   left: calc(var(--sheet-inset) + var(--safe-left));
+  width: min(276px, calc(100vw - 48px));
   transform: translateX(calc(-100% - var(--sheet-inset) - var(--safe-left)));
 }
 
 .drawer--right {
   right: calc(var(--sheet-inset) + var(--safe-right));
+  width: min(336px, calc(100vw - 32px));
   transform: translateX(calc(100% + var(--sheet-inset) + var(--safe-right)));
 }
 
