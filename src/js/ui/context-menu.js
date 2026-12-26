@@ -152,6 +152,7 @@ export function attachContextMenu({ editor, editorApi = null, onFormat, onFind }
   let downInfo = null;
   let longPressTimer = 0;
   let selectionTimer = 0;
+  let suppressSelectionUntil = 0;
   let savedRange = null;
 
   function captureSelectionRange() {
@@ -263,12 +264,30 @@ export function attachContextMenu({ editor, editorApi = null, onFormat, onFind }
       window.clearTimeout(longPressTimer);
       longPressTimer = 0;
     }
+    if (selectionTimer) {
+      window.clearTimeout(selectionTimer);
+      selectionTimer = 0;
+    }
     if (!open && menu.hidden) return;
     open = false;
     pinned = false;
     menu.hidden = true;
     menu.dataset.open = 'false';
     delete menu.dataset.placement;
+  }
+
+  function selectedText(range) {
+    let target = range || null;
+    if (!target) {
+      const sel = window.getSelection();
+      if (sel && sel.rangeCount > 0) target = sel.getRangeAt(0);
+    }
+    if (!target || target.collapsed) return '';
+    try {
+      return String(target.toString() || '').trim();
+    } catch (err) {
+      return '';
+    }
   }
 
   function activate(item, range) {
@@ -280,8 +299,19 @@ export function attachContextMenu({ editor, editorApi = null, onFormat, onFind }
       return;
     }
     if (item.action === 'find') {
+      const prefill = selectedText(range || savedRange);
+      // Keep the selectionchange timer from re-showing the menu or hiding it
+      // while the Find bar opens and takes focus.
+      suppressSelectionUntil = Date.now() + 900;
       hide();
-      if (typeof onFind === 'function') onFind();
+      const openFind = () => {
+        if (typeof onFind === 'function') onFind({ prefill });
+      };
+      if (typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(openFind);
+      } else {
+        window.setTimeout(openFind, 0);
+      }
     }
   }
 
@@ -411,6 +441,7 @@ export function attachContextMenu({ editor, editorApi = null, onFormat, onFind }
     selectionTimer = window.setTimeout(() => {
       selectionTimer = 0;
       if (pressItem) return;
+      if (Date.now() < suppressSelectionUntil) return;
       if (!open && !pinned) {
         const sel = window.getSelection();
         if (!sel || sel.rangeCount === 0 || sel.isCollapsed) return;

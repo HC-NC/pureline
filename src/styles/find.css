@@ -49,6 +49,8 @@
   background: var(--bg);
   color: var(--ink);
   font: inherit;
+  /* 16px keeps iOS WKWebView from auto-zooming when the input is focused. */
+  font-size: 16px;
   outline: none;
 }
 

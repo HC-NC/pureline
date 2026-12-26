@@ -107,6 +107,7 @@ export function attachFindBar({ editor } = {}) {
   let activeIndex = -1;
   let caseSensitive = false;
   let lastMatchStart = null;
+  let focusFrame = 0;
 
   function selectionOffsets() {
     const info = getSelectionInfo(article);
@@ -229,10 +230,48 @@ export function attachFindBar({ editor } = {}) {
     refresh({ anchor: 0 });
   }
 
-  function openBar() {
-    if (isOpen) {
+  function focusQuery() {
+    try {
+      queryInput.focus({ preventScroll: true });
+    } catch (err) {
       queryInput.focus();
+    }
+    try {
       queryInput.select();
+    } catch (err) {
+      /* selection is best-effort */
+    }
+  }
+
+  function focusQueryNextFrame() {
+    if (focusFrame && typeof window.cancelAnimationFrame === 'function') {
+      window.cancelAnimationFrame(focusFrame);
+      focusFrame = 0;
+    }
+    focusQuery();
+    if (typeof window.requestAnimationFrame !== 'function') return;
+    focusFrame = window.requestAnimationFrame(() => {
+      focusFrame = 0;
+      if (isOpen) focusQuery();
+    });
+  }
+
+  function validPrefill(value) {
+    if (typeof value !== 'string') return '';
+    const text = value.trim();
+    if (!text || text.includes('\n') || text.length > 160) return '';
+    return text;
+  }
+
+  function openBar(options = {}) {
+    const prefill = validPrefill(options && options.prefill);
+    if (isOpen) {
+      if (prefill) {
+        queryInput.value = prefill;
+        lastMatchStart = null;
+        refresh({ anchor: 0 });
+      }
+      focusQueryNextFrame();
       return;
     }
     isOpen = true;
@@ -241,19 +280,24 @@ export function attachFindBar({ editor } = {}) {
     if (trigger) trigger.setAttribute('aria-expanded', 'true');
     const offsets = selectionOffsets();
     let anchor = offsets ? offsets.start : 0;
-    if (offsets && !offsets.collapsed) {
+    if (prefill) {
+      queryInput.value = prefill;
+    } else if (offsets && !offsets.collapsed) {
       const selected = editor.getPlainText().slice(offsets.start, offsets.end);
       if (selected && !selected.includes('\n') && selected.length <= 160) queryInput.value = selected;
     }
     lastMatchStart = null;
-    queryInput.focus();
-    queryInput.select();
     refresh({ anchor });
+    focusQueryNextFrame();
   }
 
   function closeBar() {
     if (!isOpen) return false;
     isOpen = false;
+    if (focusFrame && typeof window.cancelAnimationFrame === 'function') {
+      window.cancelAnimationFrame(focusFrame);
+      focusFrame = 0;
+    }
     bar.hidden = true;
     bar.dataset.open = 'false';
     if (trigger) trigger.setAttribute('aria-expanded', 'false');

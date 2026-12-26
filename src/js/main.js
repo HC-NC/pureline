@@ -101,7 +101,7 @@ function boot() {
     editor: article,
     editorApi: editor,
     onFormat: (mark) => { if (editor) editor.toggleMark(mark); },
-    onFind: () => actions.find(),
+    onFind: (options) => { if (findBar) findBar.open(options); },
   });
 
   let session = null;

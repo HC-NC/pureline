@@ -12,6 +12,19 @@ import { getParagraphs } from './paragraphs.js';
 
 export const TAP_MAX_MOVE = 8;
 export const TAP_MAX_DURATION = 350;
+export const DOUBLE_TAP_MS = 450;
+export const DOUBLE_TAP_DISTANCE = 24;
+
+/** True when two touch taps are close enough in time and space to be a multi-tap. */
+export function isConsecutiveTap(previous, current, maxMs = DOUBLE_TAP_MS, maxDistance = DOUBLE_TAP_DISTANCE) {
+  if (!previous || !current) return false;
+  const dt = Number(current.time) - Number(previous.time);
+  if (!Number.isFinite(dt) || dt < 0 || dt > maxMs) return false;
+  const dx = Number(current.x) - Number(previous.x);
+  const dy = Number(current.y) - Number(previous.y);
+  if (!Number.isFinite(dx) || !Number.isFinite(dy)) return false;
+  return Math.sqrt(dx * dx + dy * dy) < maxDistance;
+}
 
 /**
  * Pure decision helper: returns the resolved plain offset when the native
@@ -29,10 +42,12 @@ export function correctedTapOffset({
   resolvedParagraph,
   resolvedOffset,
   gestureIntervened,
+  multiTap,
 } = {}) {
   if (pointerType === 'mouse') return null;
   if (composing) return null;
   if (gestureIntervened) return null;
+  if (multiTap) return null;
   if (moved > TAP_MAX_MOVE || duration > TAP_MAX_DURATION) return null;
   if (!hasNativeSelection || nativeCollapsed === false) return null;
   if (resolvedParagraph == null || resolvedOffset == null) return null;
@@ -58,6 +73,7 @@ function caretPointAt(x, y) {
 
 export function attachTapCaret(article) {
   let down = null;
+  let lastTap = null;
   let gestureToken = 0;
   let composing = false;
   let timer = 0;
@@ -77,15 +93,26 @@ export function attachTapCaret(article) {
 
   function onPointerDown(event) {
     cancelPending();
-    if (event.pointerType === 'mouse') return;
-    if (!event.target || !article.contains(event.target)) return;
+    if (event.pointerType === 'mouse') {
+      lastTap = null;
+      return;
+    }
+    if (!event.target || !article.contains(event.target)) {
+      lastTap = null;
+      return;
+    }
+    const now = Date.now();
+    const tap = { x: event.clientX, y: event.clientY, time: now };
+    const multiTap = isConsecutiveTap(lastTap, tap);
+    lastTap = tap;
     down = {
       pointerId: event.pointerId,
       pointerType: event.pointerType || 'touch',
       x: event.clientX,
       y: event.clientY,
-      time: Date.now(),
+      time: now,
       token: gestureToken,
+      multiTap,
     };
   }
 
@@ -111,6 +138,7 @@ export function attachTapCaret(article) {
       resolvedParagraph: resolved ? resolved.paragraphIndex : null,
       resolvedOffset: resolved ? resolved.charOffset : null,
       gestureIntervened: info.moved > TAP_MAX_MOVE || info.vertical > TAP_MAX_MOVE,
+      multiTap: Boolean(info.multiTap) || !nativeCollapsed,
     });
     if (target == null || !resolved) return;
     const paragraphs = getParagraphs(article);
@@ -142,6 +170,7 @@ export function attachTapCaret(article) {
       vertical,
       duration,
       token: info.token,
+      multiTap: Boolean(info.multiTap),
     };
     // Let WKWebView land its native selection first, then verify one frame later.
     timer = window.setTimeout(() => {
@@ -155,6 +184,7 @@ export function attachTapCaret(article) {
 
   function onPointerCancel() {
     down = null;
+    lastTap = null;
     cancelPending();
   }
 
