@@ -171,6 +171,14 @@ export function createTapGate({
       arm(settleDelay);
       return true;
     },
+    geometry() {
+      // iOS reshapes the visual viewport while the tap caret is landing.
+      // Keep the gate armed until both the geometry and the selection are
+      // quiet, otherwise the first centring frame uses stale box metrics.
+      if (!pending || !released) return false;
+      arm(fallbackDelay);
+      return true;
+    },
     cancel() {
       pending = false;
       released = false;
@@ -196,6 +204,7 @@ export function attachTypewriter({ editor, scroller, store }) {
   let suppressed = false;
   let programmaticTop = null;
   let lastCaretKey = null;
+  let lastLayoutHeight = null;
   const tapGate = createTapGate({ onSettle: () => resume() });
 
   function cancelFrame() {
@@ -215,12 +224,38 @@ export function attachTypewriter({ editor, scroller, store }) {
    * Target scrollTop that puts the caret line's centre at the centre of the
    * scroller viewport.
    */
-  /** Bar heights (px) reserved by the translucent chrome over the scroller. */
-  function bandInsets() {
-    const styles = window.getComputedStyle(document.documentElement);
-    const top = parseFloat(styles.getPropertyValue('--topbar-h')) || 0;
-    const bottom = parseFloat(styles.getPropertyValue('--statusbar-h')) || 0;
-    return { bandTop: top, bandBottom: bottom };
+  /**
+   * Bar heights (px) covering the scroller, measured from the live chrome
+   * boxes relative to the scroller box. Measuring the rendered bars (instead
+   * of reading --topbar-h / --statusbar-h) keeps the visible band correct in
+   * the same frame the keyboard toggles data-keyboard and the safe-area inset.
+   */
+  function bandInsets(box) {
+    const fallback = () => {
+      const styles = window.getComputedStyle(document.documentElement);
+      const top = parseFloat(styles.getPropertyValue('--topbar-h')) || 0;
+      const bottom = parseFloat(styles.getPropertyValue('--statusbar-h')) || 0;
+      return { bandTop: top, bandBottom: bottom };
+    };
+    if (!box) return fallback();
+    let bandTop = null;
+    let bandBottom = null;
+    const topbar = document.getElementById('topbar');
+    const statusbar = document.getElementById('statusbar');
+    if (topbar) {
+      const rect = topbar.getBoundingClientRect();
+      if (rect.height > 0) bandTop = Math.max(0, rect.bottom - box.top);
+    }
+    if (statusbar) {
+      const rect = statusbar.getBoundingClientRect();
+      if (rect.height > 0) bandBottom = Math.max(0, box.bottom - rect.top);
+    }
+    if (bandTop != null && bandBottom != null) return { bandTop, bandBottom };
+    const css = fallback();
+    return {
+      bandTop: bandTop != null ? bandTop : css.bandTop,
+      bandBottom: bandBottom != null ? bandBottom : css.bandBottom,
+    };
   }
 
   function targetScrollTop() {
@@ -228,7 +263,7 @@ export function attachTypewriter({ editor, scroller, store }) {
     if (!rect) return null;
     const box = scroller.getBoundingClientRect();
     const caretCenter = (rect.top + rect.bottom) / 2;
-    const { bandTop, bandBottom } = bandInsets();
+    const { bandTop, bandBottom } = bandInsets(box);
     return computeCenteredScrollTop({
       scrollTop: scroller.scrollTop,
       scrollerTop: box.top,
@@ -251,6 +286,11 @@ export function attachTypewriter({ editor, scroller, store }) {
       return;
     }
 
+    const layoutHeight = scroller.clientHeight;
+    const layoutChanged = lastLayoutHeight !== null && layoutHeight !== lastLayoutHeight;
+    lastLayoutHeight = layoutHeight;
+    if (layoutChanged) tween = null;
+
     if (tween) {
       const progress = Math.min(1, (frameTime - tween.start) / tween.duration);
       const eased = 1 - Math.pow(1 - progress, 3);
@@ -269,7 +309,9 @@ export function attachTypewriter({ editor, scroller, store }) {
     if (Math.abs(delta) < 0.5) return;
 
     const reduced = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    if (reduced || Math.abs(delta) > scroller.clientHeight * 2.5) {
+    // A viewport/layout change moves the centre itself: jump straight to the
+    // new target instead of tweening against geometry that is still settling.
+    if (reduced || layoutChanged || Math.abs(delta) > layoutHeight * 2.5) {
       writeScroll(target);
       return;
     }
@@ -351,7 +393,9 @@ export function attachTypewriter({ editor, scroller, store }) {
 
   const onViewportChange = () => {
     // Keyboard show/hide, rotation, pinch: the desired centre moved, so stale
-    // scroll suppression must not block the re-centre.
+    // scroll suppression must not block the re-centre. If a tap caret is still
+    // landing, hold centring until the geometry and selection both settle.
+    if (tapGate.geometry()) return;
     suppressed = false;
     schedule();
   };
@@ -381,6 +425,11 @@ export function attachTypewriter({ editor, scroller, store }) {
   });
   const offViewport = emitter.on('viewport:resize', () => {
     // viewport.js has already written --vvh/--vv-top for this frame.
+    onViewportChange();
+  });
+  const offSettled = emitter.on('viewport:settled', () => {
+    // The keyboard animation has finished: re-measure the settled layout.
+    if (!enabled) return;
     suppressed = false;
     schedule();
   });
@@ -427,6 +476,7 @@ export function attachTypewriter({ editor, scroller, store }) {
       offChange();
       offLoad();
       offViewport();
+      offSettled();
       offConfig();
     },
   };
