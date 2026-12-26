@@ -53,15 +53,42 @@ function syncCargoToml(text, version) {
   return lines.join(eol);
 }
 
+function syncPackageJson(text, version) {
+  const clean = normalizeVersion(version);
+  let pkg;
+  try {
+    pkg = JSON.parse(text);
+  } catch (err) {
+    throw new Error(`sync-version: package.json is not valid JSON (${err.message})`);
+  }
+  pkg.version = clean;
+  return `${JSON.stringify(pkg, null, 2)}\n`;
+}
+
+function syncCargoLock(text, version) {
+  const clean = normalizeVersion(version);
+  const pattern = /(\[\[package\]\]\r?\nname = "pureline"\r?\nversion = ")([^"]*)(")/;
+  if (!pattern.test(text)) throw new Error('sync-version: pureline package not found in Cargo.lock');
+  return text.replace(pattern, `$1${clean}$3`);
+}
+
 function syncVersionFiles({ root = path.resolve(__dirname, '..'), version } = {}) {
   const clean = normalizeVersion(version);
   if (!clean) throw new Error('sync-version: missing version');
+  const pkgPath = path.join(root, 'package.json');
   const tauriPath = path.join(root, 'src-tauri', 'tauri.conf.json');
   const cargoPath = path.join(root, 'src-tauri', 'Cargo.toml');
+  const lockPath = path.join(root, 'src-tauri', 'Cargo.lock');
   const tauriText = fs.readFileSync(tauriPath, 'utf8');
   const cargoText = fs.readFileSync(cargoPath, 'utf8');
+  if (fs.existsSync(pkgPath)) {
+    fs.writeFileSync(pkgPath, syncPackageJson(fs.readFileSync(pkgPath, 'utf8'), clean));
+  }
   fs.writeFileSync(tauriPath, syncTauriConfig(tauriText, clean));
   fs.writeFileSync(cargoPath, syncCargoToml(cargoText, clean));
+  if (fs.existsSync(lockPath)) {
+    fs.writeFileSync(lockPath, syncCargoLock(fs.readFileSync(lockPath, 'utf8'), clean));
+  }
   return clean;
 }
 
@@ -94,7 +121,9 @@ if (require.main === module) {
 module.exports = {
   normalizeVersion,
   parseArgs,
+  syncCargoLock,
   syncCargoToml,
+  syncPackageJson,
   syncTauriConfig,
   syncVersionFiles,
 };

@@ -60,8 +60,10 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: "src-tauri"
+          shared-key: "tauri-rust-desktop-${{ matrix.platform }}"
           save-if: "true"
           cache-all-crates: "true"
+          cache-on-failure: true
       - name: Linux dependencies
         if: matrix.platform == 'ubuntu-22.04'
         run: |
@@ -124,8 +126,10 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: "src-tauri"
+          shared-key: "tauri-rust-android"
           save-if: "true"
           cache-all-crates: "true"
+          cache-on-failure: true
       - uses: android-actions/setup-android@v3
         with:
           # setup-android's default `tools` package was removed from Google's
@@ -200,8 +204,10 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with:
           workspaces: "src-tauri"
+          shared-key: "tauri-rust-ios"
           save-if: "true"
           cache-all-crates: "true"
+          cache-on-failure: true
       - name: Install Tauri CLI
         run: npm install --no-save @tauri-apps/cli@^2
       - name: Sync version from release tag
