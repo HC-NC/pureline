@@ -110,7 +110,12 @@ export function applyMark(editor, mark) {
     const runs = readRuns(info.start.paragraph);
     const base = runs.length ? markAt(runs, info.start.charOffset) : {};
     const current = typeof pending[mark] === 'boolean' ? pending[mark] : Boolean(base[mark]);
-    setPending(editor, { ...pending, [mark]: !current });
+    const next = !current;
+    const nextPending = { ...pending };
+    if (next === Boolean(base[mark])) delete nextPending[mark];
+    else nextPending[mark] = next;
+    if (Object.keys(nextPending).length === 0) clearPending(editor);
+    else setPending(editor, nextPending);
     return false;
   }
 
@@ -129,7 +134,7 @@ export function applyMark(editor, mark) {
     const runs = readRuns(p);
     const to = span.to == null ? plainLength(runs) : span.to;
     if (to <= span.from) continue;
-    const [rest] = splitRuns(runs, span.from);
+    const [, rest] = splitRuns(runs, span.from);
     const [middle] = splitRuns(rest, to - span.from);
     for (const run of middle) {
       anyChar = true;

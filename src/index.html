@@ -118,11 +118,18 @@
         <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h3.2c.7 0 1.3.3 1.8.8l1 1.2h5A2.5 2.5 0 0 1 20 9.5v7A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-9Z" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
       </svg>
     </button>
-    <div class="topbar__doc island island--title">
+    <button
+      type="button"
+      class="topbar__doc island island--title"
+      id="doc-pill"
+      aria-pressed="false"
+      aria-label="Toggle reading mode"
+      title="Toggle reading mode (Mod+Shift+.)"
+    >
       <span class="topbar__name" id="doc-name">Untitled</span>
       <span class="topbar__dot" id="save-dot" data-state="idle" aria-hidden="true"></span>
       <span class="topbar__status" id="save-status" data-state="idle" aria-live="polite"></span>
-    </div>
+    </button>
     <button
       type="button"
       class="island-trigger island-trigger--right"
@@ -171,8 +178,8 @@
     tabindex="-1"
     data-open="false"
   >
+    <span class="sheet__grabber" aria-hidden="true"></span>
     <div class="sheet__bar">
-      <span class="sheet__grabber" aria-hidden="true"></span>
       <h2 class="sheet__title">Files</h2>
       <button type="button" class="sheet__close" data-drawer-close>Done</button>
     </div>
@@ -189,8 +196,8 @@
     tabindex="-1"
     data-open="false"
   >
+    <span class="sheet__grabber" aria-hidden="true"></span>
     <div class="sheet__bar">
-      <span class="sheet__grabber" aria-hidden="true"></span>
       <h2 class="sheet__title">Settings</h2>
       <button type="button" class="sheet__close" data-drawer-close>Done</button>
     </div>

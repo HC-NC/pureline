@@ -19,6 +19,12 @@
 import { toggleAudio, toggleFocus, toggleTypewriter, toggleZen } from './modes.js';
 import { toggleTheme } from './theme.js';
 
+function matchesLetter(event, letter) {
+  const key = (event.key || '').toLowerCase();
+  if (key === letter) return true;
+  return (event.code || '') === `Key${letter.toUpperCase()}`;
+}
+
 export function attachShortcuts({ actions = {}, onEscape } = {}) {
   const onKeyDown = (event) => {
     if (event.defaultPrevented || event.isComposing || event.keyCode === 229) return;
@@ -30,7 +36,7 @@ export function attachShortcuts({ actions = {}, onEscape } = {}) {
     }
 
     const key = (event.key || '').toLowerCase();
-    if (event.altKey && !event.metaKey && !event.ctrlKey && key === 'n') {
+    if (event.altKey && !event.metaKey && !event.ctrlKey && matchesLetter(event, 'n')) {
       event.preventDefault();
       if (typeof actions.new === 'function') actions.new();
       return;
@@ -39,17 +45,17 @@ export function attachShortcuts({ actions = {}, onEscape } = {}) {
     const mod = event.metaKey || event.ctrlKey;
     if (!mod || event.altKey) return;
 
-    if (key === 's') {
+    if (matchesLetter(event, 's')) {
       event.preventDefault();
       if (typeof actions.save === 'function') actions.save();
       return;
     }
-    if (key === 'o') {
+    if (matchesLetter(event, 'o')) {
       event.preventDefault();
       if (typeof actions.open === 'function') actions.open();
       return;
     }
-    if (key === 'f' && !event.shiftKey) {
+    if (matchesLetter(event, 'f') && !event.shiftKey) {
       event.preventDefault();
       if (typeof actions.find === 'function') actions.find();
       return;
@@ -58,15 +64,20 @@ export function attachShortcuts({ actions = {}, onEscape } = {}) {
     const inEditor = !target || target === document.body
       || (target.closest && Boolean(target.closest('#editor')));
     if (inEditor && typeof actions.format === 'function') {
-      if (event.shiftKey && key === 'h') {
+      if (event.shiftKey && matchesLetter(event, 'h')) {
         event.preventDefault();
+        event.stopPropagation();
         actions.format('accent');
         return;
       }
       if (!event.shiftKey) {
-        const mark = key === 'b' ? 'bold' : key === 'i' ? 'italic' : key === 'u' ? 'underline' : null;
+        const mark = matchesLetter(event, 'b') ? 'bold'
+          : matchesLetter(event, 'i') ? 'italic'
+            : matchesLetter(event, 'u') ? 'underline'
+              : null;
         if (mark) {
           event.preventDefault();
+          event.stopPropagation();
           actions.format(mark);
           return;
         }
@@ -74,27 +85,32 @@ export function attachShortcuts({ actions = {}, onEscape } = {}) {
     }
     if (!event.shiftKey) return;
 
+    if (matchesLetter(event, 'n')) {
+      event.preventDefault();
+      if (typeof actions.new === 'function') actions.new();
+      return;
+    }
+    if (matchesLetter(event, 'f')) {
+      event.preventDefault();
+      toggleFocus();
+      return;
+    }
+    if (matchesLetter(event, 't')) {
+      event.preventDefault();
+      toggleTypewriter();
+      return;
+    }
+    if (matchesLetter(event, 'd')) {
+      event.preventDefault();
+      toggleTheme();
+      return;
+    }
+    if (matchesLetter(event, 'm')) {
+      event.preventDefault();
+      toggleAudio();
+      return;
+    }
     switch (key) {
-      case 'n':
-        event.preventDefault();
-        if (typeof actions.new === 'function') actions.new();
-        break;
-      case 'f':
-        event.preventDefault();
-        toggleFocus();
-        break;
-      case 't':
-        event.preventDefault();
-        toggleTypewriter();
-        break;
-      case 'd':
-        event.preventDefault();
-        toggleTheme();
-        break;
-      case 'm':
-        event.preventDefault();
-        toggleAudio();
-        break;
       case '.':
       case '>':
         event.preventDefault();
@@ -105,6 +121,6 @@ export function attachShortcuts({ actions = {}, onEscape } = {}) {
     }
   };
 
-  window.addEventListener('keydown', onKeyDown);
-  return () => window.removeEventListener('keydown', onKeyDown);
+  window.addEventListener('keydown', onKeyDown, true);
+  return () => window.removeEventListener('keydown', onKeyDown, true);
 }

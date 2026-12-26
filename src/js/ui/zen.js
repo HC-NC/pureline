@@ -21,12 +21,19 @@ export function attachZen({ drawer } = {}) {
     setZen(false);
   }
 
+  function onDocumentClick() {
+    if (!isZen()) return;
+    if (document.documentElement.dataset.modal === 'true') return;
+    setZen(false);
+  }
+
   const offZen = emitter.on('zen:change', ({ zen }) => {
     restore.hidden = !zen;
     if (zen && drawer && typeof drawer.close === 'function') drawer.close();
   });
 
   restore.addEventListener('click', onRestore);
+  document.addEventListener('click', onDocumentClick, true);
 
   return {
     el: restore,
@@ -34,6 +41,7 @@ export function attachZen({ drawer } = {}) {
     destroy() {
       offZen();
       restore.removeEventListener('click', onRestore);
+      document.removeEventListener('click', onDocumentClick, true);
       restore.remove();
     },
   };

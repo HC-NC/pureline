@@ -35,17 +35,45 @@ export function attachFilesPanel({ container, actions = {}, close, recent = null
   const body = el('div', 'drawer__body');
   container.append(body);
 
-  const actionsEl = el('div', 'files-actions');
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+  function createIcon(paths) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('class', 'files-action__icon');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.setAttribute('focusable', 'false');
+    for (const d of paths) {
+      const path = document.createElementNS(SVG_NS, 'path');
+      path.setAttribute('d', d);
+      path.setAttribute('fill', 'none');
+      path.setAttribute('stroke', 'currentColor');
+      path.setAttribute('stroke-width', '1.7');
+      path.setAttribute('stroke-linecap', 'round');
+      path.setAttribute('stroke-linejoin', 'round');
+      svg.append(path);
+    }
+    return svg;
+  }
+
+  const actionsEl = el('div', 'sheet-group files-actions');
+  actionsEl.setAttribute('role', 'group');
+  actionsEl.setAttribute('aria-label', 'File actions');
   const actionDefs = [
-    { id: 'new', label: 'New' },
-    { id: 'open', label: 'Open' },
-    { id: 'save', label: 'Save' },
-    { id: 'saveAs', label: 'Save As' },
+    { id: 'new', label: 'New', icon: ['M12 5v14M5 12h14'] },
+    {
+      id: 'open',
+      label: 'Open',
+      icon: ['M4 7.5A2.5 2.5 0 0 1 6.5 5h3.2c.7 0 1.3.3 1.8.8l1 1.2h5A2.5 2.5 0 0 1 20 9.5v7A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-9Z'],
+    },
+    { id: 'save', label: 'Save', icon: ['M12 4v11m0 0-4-4m4 4 4-4M5 19h14'] },
+    { id: 'saveAs', label: 'Save As', icon: ['M4 20h4l10-10-4-4L4 16v4Z', 'M13 6l4 4'] },
   ];
   for (const def of actionDefs) {
-    const button = el('button', 'files-action', def.label);
+    const button = el('button', 'files-action');
     button.type = 'button';
     button.dataset.fileAction = def.id;
+    const label = el('span', 'files-action__label', def.label);
+    button.append(createIcon(def.icon), label);
     button.addEventListener('click', () => {
       if (typeof close === 'function') close();
       const run = actions[def.id];

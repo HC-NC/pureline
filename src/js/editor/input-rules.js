@@ -287,6 +287,7 @@ export function attachInputRules(editor, { onChange, onUndo, onRedo, onFormat })
 
     if (type.startsWith('format')) {
       event.preventDefault();
+      event.stopPropagation();
       const map = { formatBold: 'bold', formatItalic: 'italic', formatUnderline: 'underline' };
       const mark = map[type];
       if (mark && typeof onFormat === 'function') onFormat(mark);

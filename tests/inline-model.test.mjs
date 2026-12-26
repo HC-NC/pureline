@@ -159,6 +159,22 @@ test('toggleMark adds and removes marks over ranges', () => {
   assert.equal(partial.runs.find((r) => r.text === 'lo' || r.text.startsWith('lo')).italic, true);
 });
 
+test('toggleMark toggles a mark on and off back to plain runs', () => {
+  const plain = [makeRun('alpha beta', {})];
+  const on = toggleMark(plain, 0, 5, 'italic');
+  assert.equal(on.pending, null);
+  assert.equal(on.runs[0].italic, true);
+  const off = toggleMark(on.runs, 0, 5, 'italic');
+  assert.equal(off.pending, null);
+  runsEqual(off.runs, plain);
+  assert.equal(off.runs.length, 1);
+  assert.equal(off.runs[0].italic, false);
+
+  const marked = [makeRun('ab', { bold: true }), makeRun('cd', { bold: true })];
+  const merged = toggleMark(normalizeRuns(marked), 0, 4, 'bold');
+  runsEqual(merged.runs, [makeRun('abcd', {})]);
+});
+
 test('toggleMark with collapsed selection returns pending flag', () => {
   const base = [makeRun('abc', {})];
   const p1 = toggleMark(base, 1, 1, 'bold');

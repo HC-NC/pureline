@@ -5,6 +5,7 @@
  */
 
 import { emitter } from '../core/emitter.js';
+import { isZen, toggleZen } from './modes.js';
 
 const SAVE_LABELS = {
   new: '',
@@ -22,6 +23,7 @@ export function attachTopbar({ onToggle } = {}) {
   const nameEl = document.getElementById('doc-name');
   const dotEl = document.getElementById('save-dot');
   const statusEl = document.getElementById('save-status');
+  const docEl = bar.querySelector('.topbar__doc');
   const triggers = Array.from(bar.querySelectorAll('[data-drawer]'));
   const editor = document.getElementById('editor');
   let typingTimer = 0;
@@ -59,7 +61,20 @@ export function attachTopbar({ onToggle } = {}) {
     if (typeof onToggle === 'function') onToggle(side, { source });
   }
 
+  function onDocClick(event) {
+    event.preventDefault();
+    toggleZen();
+  }
+
+  function syncZen(zen) {
+    if (docEl) docEl.setAttribute('aria-pressed', zen ? 'true' : 'false');
+  }
+
   if (editor) editor.addEventListener('input', onInput);
+  if (docEl) {
+    docEl.addEventListener('click', onDocClick);
+    syncZen(isZen());
+  }
   bar.addEventListener('click', onClick);
   window.addEventListener('pointerdown', onRevealPointer, { signal: listeners.signal });
   window.addEventListener('pointermove', onRevealPointer, { passive: true, signal: listeners.signal });
@@ -67,6 +82,7 @@ export function attachTopbar({ onToggle } = {}) {
 
   for (const trigger of triggers) trigger.setAttribute('aria-expanded', 'false');
 
+  const offZen = emitter.on('zen:change', ({ zen }) => syncZen(zen));
   const offDrawer = emitter.on('drawer:change', ({ side }) => {
     for (const trigger of triggers) {
       trigger.setAttribute('aria-expanded', trigger.dataset.drawer === side ? 'true' : 'false');
@@ -92,9 +108,11 @@ export function attachTopbar({ onToggle } = {}) {
     destroy() {
       if (typingTimer) window.clearTimeout(typingTimer);
       if (editor) editor.removeEventListener('input', onInput);
+      if (docEl) docEl.removeEventListener('click', onDocClick);
       listeners.abort();
       bar.removeEventListener('click', onClick);
       offDrawer();
+      offZen();
     },
   };
 }

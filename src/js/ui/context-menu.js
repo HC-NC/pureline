@@ -125,6 +125,38 @@ export function attachContextMenu({ editor, editorApi = null, onFormat, onFind }
   let downInfo = null;
   let longPressTimer = 0;
   let selectionTimer = 0;
+  let savedRange = null;
+
+  function captureSelectionRange() {
+    const sel = window.getSelection();
+    if (!sel || sel.rangeCount === 0) return null;
+    const range = sel.getRangeAt(0);
+    const node = range.commonAncestorContainer;
+    if (!node || (node !== editor && !editor.contains(node))) return null;
+    return range.cloneRange();
+  }
+
+  function rememberSelection() {
+    const current = captureSelectionRange();
+    if (!current) return;
+    if (!current.collapsed || !savedRange || savedRange.collapsed) savedRange = current;
+  }
+
+  function restoreSelectionRange() {
+    if (!savedRange) return;
+    const sel = window.getSelection();
+    if (!sel) return;
+    const inside = sel.rangeCount > 0 && sel.anchorNode
+      && (sel.anchorNode === editor || editor.contains(sel.anchorNode));
+    const lostRange = !inside || (!savedRange.collapsed && sel.isCollapsed);
+    if (!lostRange) return;
+    try {
+      sel.removeAllRanges();
+      sel.addRange(savedRange.cloneRange());
+    } catch (err) {
+      /* keep the current selection if it cannot be restored */
+    }
+  }
 
   function syncMarks() {
     if (!editorApi || typeof editorApi.activeMarks !== 'function') return;
@@ -142,6 +174,7 @@ export function attachContextMenu({ editor, editorApi = null, onFormat, onFind }
 
   function showAtPoint(x, y, source) {
     hide();
+    rememberSelection();
     menu.hidden = false;
     menu.dataset.open = 'true';
     menu.style.left = '0px';
@@ -165,6 +198,7 @@ export function attachContextMenu({ editor, editorApi = null, onFormat, onFind }
 
   function showAtRect(rect, source) {
     hide();
+    rememberSelection();
     menu.hidden = false;
     menu.dataset.open = 'true';
     menu.style.left = '0px';
@@ -201,7 +235,9 @@ export function attachContextMenu({ editor, editorApi = null, onFormat, onFind }
 
   function activate(item) {
     if (item.mark) {
+      restoreSelectionRange();
       if (typeof onFormat === 'function') onFormat(item.mark);
+      savedRange = captureSelectionRange() || savedRange;
       syncMarks();
       return;
     }
@@ -214,7 +250,9 @@ export function attachContextMenu({ editor, editorApi = null, onFormat, onFind }
   function onContextMenu(event) {
     if (!event.target || !editor.contains(event.target)) return;
     event.preventDefault();
-    // Collapse a stale selection to the click point if the click is elsewhere.
+    // Remember the selection before the browser can collapse it to the click.
+    const beforeMenu = captureSelectionRange();
+    if (beforeMenu && !beforeMenu.collapsed) savedRange = beforeMenu;
     const sel = window.getSelection();
     if (sel && sel.rangeCount > 0 && !sel.isCollapsed && sel.anchorNode && editor.contains(sel.anchorNode)) {
       showAtPoint(event.clientX, event.clientY, 'contextmenu');
@@ -245,6 +283,10 @@ export function attachContextMenu({ editor, editorApi = null, onFormat, onFind }
     if (event.target && menu.contains(event.target)) return;
     if (event.pointerType === 'mouse') {
       touchMode = false;
+      if (event.button === 2) {
+        const range = captureSelectionRange();
+        if (range && !range.collapsed) savedRange = range;
+      }
       hide();
       return;
     }
@@ -299,6 +341,8 @@ export function attachContextMenu({ editor, editorApi = null, onFormat, onFind }
   }
 
   function onSelectionChange() {
+    const remembered = captureSelectionRange();
+    if (remembered) savedRange = remembered;
     if (!touchMode) {
       if (open) syncMarks();
       return;

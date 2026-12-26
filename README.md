@@ -90,8 +90,8 @@ Download `Pureline-android.apk` from the release and install it (allow
   counts, wrapping navigation, case toggle, and replace current/all. Matches
   are painted with the CSS Custom Highlight API so keyboard focus stays in
   the find field while typing.
-- Reading (zen) mode hides both bars; restore by tapping the top edge,
-  pressing `Esc`, or toggling from Settings (`Mod+Shift+.`).
+- Reading (zen) mode hides both bars; toggle it by clicking or tapping the title
+  pill or pressing `Mod+Shift+.`; tap anywhere or press `Esc` to restore.
 - Smart typography: `--` → `—`, `...` → `…`, straight quotes → `«`/`»`, and
   simple `• ` / `- ` list continuation (second Enter on an empty item exits).
 - Unsaved-changes guard (Save / Discard / Cancel) before New, Open, and recent
@@ -144,7 +144,7 @@ use `localStorage`.
 - `Mod+Shift+D` cycle theme presets (`light` → `paper` → `dark` → `oled`; from
   Custom back to `light`) · `Mod+Shift+M` toggle typing audio
 - `Escape` closes the find bar, restores reading-mode bars, then the dialog, then the drawer
-- Reading mode hides both bars completely; tap the top edge (pill hint), press `Esc`, or use `Mod+Shift+.` to restore them
+- Reading mode hides both bars completely; tap anywhere, click the title pill, or press `Esc` / `Mod+Shift+.` to restore them
 
 ## Formatting markers
 
