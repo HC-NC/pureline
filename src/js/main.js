@@ -138,6 +138,9 @@ function boot() {
     },
   });
 
+  let restoreReady = false;
+  const queuedCaptures = [];
+
   if (editor) {
     const promptUnsaved = (info) => {
       drawer.close();
@@ -161,6 +164,18 @@ function boot() {
     actions.open = () => session.open();
     actions.save = () => session.save();
     actions.saveAs = () => session.saveAs();
+
+    // Share Sheet / Shortcuts captures wait for restore() so appends land in
+    // the restored document rather than being overwritten by it.
+    if (bridge && typeof bridge.onCapture === 'function') {
+      bridge.onCapture((capture) => {
+        if (!restoreReady) {
+          queuedCaptures.push(capture);
+          return;
+        }
+        session.capture(capture);
+      });
+    }
   }
 
   Object.assign(pureline, {
@@ -184,7 +199,14 @@ function boot() {
   });
 
   recentStore.init();
-  if (session) session.restore();
+  if (session) {
+    Promise.resolve(session.restore())
+      .catch(() => {})
+      .then(() => {
+        restoreReady = true;
+        for (const capture of queuedCaptures.splice(0)) session.capture(capture);
+      });
+  }
 
   document.documentElement.dataset.booted = 'true';
   // The editor is hidden until boot completes, so focus must wait for it.

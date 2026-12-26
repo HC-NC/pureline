@@ -19,6 +19,7 @@
  *   window.__pureline.nativeDraftSaved()        draft write finished
  *   window.__pureline.nativeDraftCleared()      draft clear finished
  *   window.__pureline.nativeDraftEmpty()        no draft to recover
+ *   window.__pureline.nativeCapture(t, n, m)    Share Sheet/Shortcuts capture
  *   window.__pureline.nativeError(operation, message)
  *
  * The IPC handlers are installed as soon as the adapter is created so the
@@ -48,6 +49,8 @@ function signal(action) {
 
 const waiters = { load: [], open: [], save: [], recent: [], draft: [] };
 const pendingPush = [];
+const captureListeners = [];
+const pendingCaptures = [];
 let incoming = null;
 let pendingDraftMeta = null;
 
@@ -188,6 +191,28 @@ function installIpc() {
     if (entry) entry.resolve(null);
   };
 
+  api.nativeCapture = (text, name, mode) => {
+    const content = String(text == null ? '' : text);
+    if (!content) return;
+    const action = mode === 'new' || mode === 'append' ? mode : null;
+    const capture = {
+      text: content,
+      name: name ? String(name) : null,
+      mode: action,
+    };
+    if (captureListeners.length === 0) {
+      pendingCaptures.push(capture);
+      return;
+    }
+    for (const listener of captureListeners.slice()) {
+      try {
+        listener(capture);
+      } catch (err) {
+        /* one bad listener must not drop the capture for others */
+      }
+    }
+  };
+
   api.nativeError = (operation, message) => {
     const op = String(operation || 'save');
     let kind = 'save';
@@ -283,6 +308,24 @@ export function createScriptableAdapter() {
       } catch (err) {
         /* best-effort */
       }
+    },
+
+    /** Receives Share Sheet / Shortcuts captures; queued until a listener attaches. */
+    onCapture(listener) {
+      if (typeof listener !== 'function') return () => {};
+      captureListeners.push(listener);
+      while (pendingCaptures.length > 0) {
+        const capture = pendingCaptures.shift();
+        try {
+          listener(capture);
+        } catch (err) {
+          /* ignore listener failure; next capture still delivers */
+        }
+      }
+      return () => {
+        const index = captureListeners.indexOf(listener);
+        if (index !== -1) captureListeners.splice(index, 1);
+      };
     },
   };
 }

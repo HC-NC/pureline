@@ -43,6 +43,12 @@ export function needsUnsavedGuard({ dirty, name, autosave, hasText }) {
   return autosave === false;
 }
 
+/** Pure decision for an external capture: explicit mode, else append to an open document. */
+export function resolveCaptureAction(mode, hasDocument) {
+  if (mode === 'new' || mode === 'append') return mode;
+  return hasDocument ? 'append' : 'new';
+}
+
 export function attachDocumentSession({
   editor,
   topbar,
@@ -347,6 +353,40 @@ export function attachDocumentSession({
     return { name: null, dirty: false };
   }
 
+  /**
+   * Applies an external capture (iOS Share Sheet / Shortcuts). Appends to the
+   * current document when one is open, otherwise opens the text as a new
+   * unsaved document; an explicit mode ('new' | 'append') overrides that.
+   */
+  async function capture(input = {}) {
+    if (destroyed) return null;
+    const content = input && input.text != null ? String(input.text) : '';
+    if (!content) return null;
+    const captureName = input && input.name ? String(input.name) : null;
+    const currentText = editor.getText();
+    const hasDocument = Boolean(name) || currentText.length > 0;
+    const action = resolveCaptureAction(input.mode, hasDocument);
+
+    if (action === 'append' && hasDocument) {
+      const separator = currentText && !currentText.endsWith('\n') ? '\n' : '';
+      const insertion = separator + content;
+      const base = currentText.length;
+      const changed = editor.replaceRange(base, base, insertion);
+      if (!changed) return null;
+      editor.focusAt(base + insertion.length);
+      return { action: 'append', name: captureName };
+    }
+
+    if (hasDocument) {
+      const created = await newDocument();
+      if (!created || destroyed) return null;
+    }
+    const changed = editor.replaceRange(0, 0, content);
+    if (!changed) return null;
+    editor.focusAt(content.length);
+    return { action: 'new', name: captureName };
+  }
+
   /** Loads the last file and/or offers recovery of a crash draft on boot. */
   async function restore() {
     if (destroyed) return null;
@@ -469,6 +509,7 @@ export function attachDocumentSession({
     open,
     openRecent,
     new: newDocument,
+    capture,
     restore,
     getState: () => ({ name, dirty }),
     destroy() {

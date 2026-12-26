@@ -25,6 +25,12 @@ The app works offline after the first load; use the browser's "Install app" /
    Shortcuts' "Show When Run" option so no banner appears when launching.
 5. Updates: open the Files drawer and tap "Check for updates" to install the
    latest release from GitHub without leaving the app.
+6. Quick capture from Share Sheet / Shortcuts: launch the script with shared
+   text (`args.plainTexts`) or Shortcuts query parameters (`text`, optional
+   `mode=new` or `mode=append`, optional `name`). With no explicit mode the
+   text appends to an already open document and otherwise opens as a new
+   document. In Shortcuts, add "Run Script" → Pureline and pass the input as
+   `text`; from a Share Sheet use "Run Script" with the shared text.
 
 ### Desktop — Windows, macOS, Linux
 

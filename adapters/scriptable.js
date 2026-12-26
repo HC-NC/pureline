@@ -221,6 +221,35 @@
     return { path: fm.joinPath(dir, fallback), name: fallback };
   }
 
+  function readIncomingCapture() {
+    try {
+      if (typeof args === 'undefined' || !args) return null;
+      var params = args.queryParameters && typeof args.queryParameters === 'object'
+        ? args.queryParameters
+        : {};
+      var parts = [];
+      if (Array.isArray(args.plainTexts)) {
+        for (var i = 0; i < args.plainTexts.length; i += 1) {
+          if (typeof args.plainTexts[i] === 'string' && args.plainTexts[i]) {
+            parts.push(args.plainTexts[i]);
+          }
+        }
+      }
+      if (parts.length === 0 && typeof params.text === 'string' && params.text) {
+        parts.push(params.text);
+      }
+      var text = parts.join('\n');
+      if (!text) return null;
+      var mode = params.mode === 'new' || params.mode === 'append' ? params.mode : null;
+      var name = typeof params.name === 'string' && params.name ? params.name : null;
+      return { text: text, name: name, mode: mode };
+    } catch (err) {
+      return null;
+    }
+  }
+
+  var pendingCapture = readIncomingCapture();
+
   function isInside(path, dir) {
     var text = String(path);
     var root = String(dir);
@@ -339,6 +368,18 @@
     activePath = null;
     activeName = null;
     await safeEval('window.__pureline.nativeLoadEmpty()');
+  }
+
+  async function deliverCapture() {
+    if (!pendingCapture) return;
+    var capture = pendingCapture;
+    pendingCapture = null;
+    await safeEval(
+      'window.__pureline.nativeCapture('
+      + jsString(capture.text) + ', '
+      + jsString(capture.name || '') + ', '
+      + jsString(capture.mode || '') + ')'
+    );
   }
 
   async function handleOpen() {
@@ -643,7 +684,7 @@
   function runAction(type, url) {
     chain = chain
       .then(function () {
-        if (type === 'ready') return handleReady();
+        if (type === 'ready') return handleReady().then(deliverCapture);
         if (type === 'open') return handleOpen();
         if (type === 'new') return handleNew();
         if (type === 'save' || type === 'saveAs') return handleSave(type);
