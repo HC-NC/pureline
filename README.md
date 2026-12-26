@@ -112,6 +112,14 @@ use `localStorage`.
 - `Escape` closes the find bar, restores reading-mode bars, then the dialog, then the drawer
 - Reading mode hides both bars completely; tap the top edge (pill hint), press `Esc`, or use `Mod+Shift+.` to restore them
 
+## License
+
+Pureline is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License v3.0 (`GPL-3.0`). See
+[`LICENSE`](LICENSE) for the full text.
+
+Created by [HC-NC](https://github.com/HC-NC).
+
 ## Development
 
 ```bash

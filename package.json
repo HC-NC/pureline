@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "description": "pureline — a minimalist plain-text editor with zero runtime dependencies.",
-  "license": "MIT",
+  "license": "GPL-3.0",
   "scripts": {
     "build": "node build.js",
     "tauri": "tauri",

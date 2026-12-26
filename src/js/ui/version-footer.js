@@ -73,7 +73,17 @@ export function attachVersionFooter({ container, bridge = null, close } = {}) {
   row.append(checkButton);
   const status = el('p', 'version-footer__status', '');
   status.setAttribute('aria-live', 'polite');
-  section.append(row, status);
+  const meta = el('div', 'version-footer__meta');
+  const developer = el('a', 'version-footer__meta-link', 'HC-NC');
+  developer.href = `https://github.com/${REPO.split('/')[0]}`;
+  developer.target = '_blank';
+  developer.rel = 'noopener';
+  const license = el('a', 'version-footer__meta-link', 'GPL-3.0');
+  license.href = `https://github.com/${REPO}/blob/main/LICENSE`;
+  license.target = '_blank';
+  license.rel = 'noopener';
+  meta.append(developer, license);
+  section.append(row, status, meta);
   container.append(section);
 
   let statusTimer = 0;

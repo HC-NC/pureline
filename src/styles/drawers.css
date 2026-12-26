@@ -265,6 +265,25 @@
   text-underline-offset: 2px;
 }
 
+.version-footer__meta {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-top: 0.2rem;
+}
+
+.version-footer__meta-link {
+  color: var(--ink-faint);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.version-footer__meta-link:hover,
+.version-footer__meta-link:focus-visible {
+  color: var(--accent);
+  outline: none;
+}
+
 /* --- Settings panel ---------------------------------------------------- */
 
 .settings-group {
