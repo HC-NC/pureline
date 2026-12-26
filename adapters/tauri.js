@@ -33,6 +33,22 @@ function tauriInvoke() {
   return internals.invoke.bind(internals);
 }
 
+const OPEN_URL_COMMAND = 'plugin:opener|open_url';
+
+/**
+ * Opens an http(s) URL in the system browser through tauri-plugin-opener.
+ * Only web URLs are accepted so the page cannot ask the shell to launch
+ * arbitrary URI schemes.
+ */
+export async function openExternalUrl(url, invoke) {
+  const target = String(url == null ? '' : url).trim();
+  if (!/^https?:\/\//i.test(target)) {
+    throw storageError('invalid-url', `Refusing to open non-http(s) URL: ${target}`);
+  }
+  const call = typeof invoke === 'function' ? invoke : tauriInvoke();
+  return call(OPEN_URL_COMMAND, { url: target });
+}
+
 function baseName(path) {
   const parts = String(path || '').split(/[\\/]/);
   return parts[parts.length - 1] || 'untitled.txt';
@@ -336,5 +352,8 @@ export function createTauriAdapter(deps = {}) {
     readDraft,
     writeDraft,
     clearDraft,
+    openExternal(url) {
+      return openExternalUrl(url, invoke);
+    },
   };
 }

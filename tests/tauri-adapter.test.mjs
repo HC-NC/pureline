@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createTauriAdapter, decodeTextData } from '../adapters/tauri.js';
+import { createTauriAdapter, decodeTextData, openExternalUrl } from '../adapters/tauri.js';
 
 function fakeHost() {
   const files = new Map();
@@ -146,4 +146,27 @@ test('ArrayBuffer JSON state reads are decoded too', async () => {
   const bridge = createTauriAdapter({ invoke: host.invoke });
   const last = await bridge.loadLastFile();
   assert.deepEqual(last, { name: 'a.txt', content: 'hello' });
+});
+
+test('openExternal routes http(s) URLs through plugin:opener|open_url', async () => {
+  const calls = [];
+  const invoke = async (cmd, args) => {
+    calls.push({ cmd, args });
+    return null;
+  };
+  const bridge = createTauriAdapter({ invoke });
+  await bridge.openExternal('https://github.com/HC-NC/pureline/releases/tag/v1.1.1');
+  assert.deepEqual(calls, [{
+    cmd: 'plugin:opener|open_url',
+    args: { url: 'https://github.com/HC-NC/pureline/releases/tag/v1.1.1' },
+  }]);
+});
+
+test('openExternal rejects non-http(s) URLs without invoking IPC', async () => {
+  const calls = [];
+  const invoke = async (cmd, args) => { calls.push({ cmd, args }); return null; };
+  await assert.rejects(() => openExternalUrl('file:///etc/passwd', invoke), /non-http/);
+  await assert.rejects(() => openExternalUrl('javascript:alert(1)', invoke), /non-http/);
+  await assert.rejects(() => openExternalUrl('', invoke), /non-http/);
+  assert.equal(calls.length, 0);
 });
