@@ -157,6 +157,23 @@ function textPoint(p, charOffset) {
   return { node: last, offset: last.data.length };
 }
 
+/** Builds a DOM Range for the plain/serialized range [start, end), or null. */
+export function rangeForOffsets(editor, start, end = start) {
+  const from = locateOffset(editor, start);
+  const to = locateOffset(editor, end);
+  if (!from || !to) return null;
+  const startPoint = textPoint(from.paragraph, from.charOffset);
+  const endPoint = textPoint(to.paragraph, to.charOffset);
+  const range = document.createRange();
+  try {
+    range.setStart(startPoint.node, startPoint.offset);
+    range.setEnd(endPoint.node, endPoint.offset);
+  } catch (err) {
+    return null;
+  }
+  return range;
+}
+
 /**
  * Selects the serialized text range [start, end) in the editor (may span
  * paragraphs). Returns false when the editor has no paragraphs.

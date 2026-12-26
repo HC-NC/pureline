@@ -1,5 +1,14 @@
 /* find.css — quiet compact floating find & replace bar. */
 
+::highlight(pureline-search) {
+  background-color: var(--selection);
+}
+
+::highlight(pureline-search-active) {
+  background-color: var(--selection);
+  background-color: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+
 .findbar {
   position: fixed;
   top: calc(var(--topbar-h) + 6px);

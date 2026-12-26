@@ -9,6 +9,7 @@ import { emitter } from '../core/emitter.js';
 import { store } from '../core/store.js';
 import { getParagraphs, paragraphText } from '../editor/paragraphs.js';
 import { getSelectionInfo } from '../editor/caret.js';
+import { clearMatchHighlights, matchRect, paintMatchHighlights } from './highlights.js';
 import {
   findMatches,
   matchIndexAtOrAfter,
@@ -122,9 +123,12 @@ export function attachFindBar({ editor } = {}) {
     if (!scroller || store.get('typewriter')) return;
     const match = matches[activeIndex];
     if (!match) return;
-    const selection = window.getSelection();
-    if (!selection || selection.rangeCount === 0) return;
-    const rect = selection.getRangeAt(0).getBoundingClientRect();
+    let rect = matchRect(article, match);
+    if (!rect) {
+      const selection = window.getSelection();
+      if (!selection || selection.rangeCount === 0) return;
+      rect = selection.getRangeAt(0).getBoundingClientRect();
+    }
     if (!rect || !(rect.height > 0)) return;
     const box = scroller.getBoundingClientRect();
     const styles = window.getComputedStyle(document.documentElement);
@@ -138,12 +142,19 @@ export function attachFindBar({ editor } = {}) {
 
   function selectActive() {
     const match = matches[activeIndex];
-    if (!match) return;
+    if (!match) {
+      clearMatchHighlights();
+      return;
+    }
+    if (paintMatchHighlights(article, matches, activeIndex)) {
+      // CSS Custom Highlight paints matches without touching window selection,
+      // so keyboard focus stays wherever the user is typing.
+      revealActive();
+      return;
+    }
     const active = document.activeElement;
     if (active && active !== article && active !== document.body
       && /^(INPUT|TEXTAREA|SELECT)$/.test(active.tagName)) {
-      // Keep keyboard focus in the find controls; only programmatic navigation
-      // from the editor (or an explicit button press) moves the selection.
       return;
     }
     editor.selectRange(match.start, match.end);
@@ -168,6 +179,7 @@ export function attachFindBar({ editor } = {}) {
     if (matches.length === 0) {
       activeIndex = -1;
       lastMatchStart = null;
+      clearMatchHighlights();
       updateUi();
       return;
     }
@@ -177,6 +189,7 @@ export function attachFindBar({ editor } = {}) {
     lastMatchStart = activeIndex >= 0 ? matches[activeIndex].start : null;
     updateUi();
     if (select) selectActive();
+    else paintMatchHighlights(article, matches, activeIndex);
   }
 
   function step(direction) {
@@ -244,6 +257,7 @@ export function attachFindBar({ editor } = {}) {
     bar.hidden = true;
     bar.dataset.open = 'false';
     if (trigger) trigger.setAttribute('aria-expanded', 'false');
+    clearMatchHighlights();
     const match = matches[activeIndex];
     if (match) {
       editor.focusAt(match.start);
@@ -360,6 +374,7 @@ export function attachFindBar({ editor } = {}) {
     isOpen: () => isOpen,
     destroy() {
       closeBar();
+      clearMatchHighlights();
       for (const off of offs) off();
       queryInput.removeEventListener('input', onQueryInput);
       queryInput.removeEventListener('keydown', onFindKeyDown);

@@ -130,3 +130,21 @@ button {
 .editor ::selection {
   background: var(--selection);
 }
+
+.editor strong {
+  font-weight: 700;
+}
+
+.editor em {
+  font-style: italic;
+}
+
+.editor u {
+  text-decoration: underline;
+  text-underline-offset: 0.14em;
+}
+
+.editor mark.pl-accent {
+  background: none;
+  color: var(--accent);
+}
