@@ -209,9 +209,35 @@ jobs:
           CODE_SIGNING_REQUIRED: "NO"
           CODE_SIGN_IDENTITY: ""
         run: |
+          set -euo pipefail
+          PROJ=$(find src-tauri/gen/apple -maxdepth 2 -name '*.xcodeproj' -type d | head -n 1)
+          if [ -z "$PROJ" ]; then
+            echo "No .xcodeproj generated under src-tauri/gen/apple" >&2
+            find src-tauri/gen/apple -maxdepth 2 -print >&2 || true
+            exit 1
+          fi
+          echo "Using Xcode project: $PROJ"
+          SCHEMES=$(xcodebuild -project "$PROJ" -list -json)
+          echo "$SCHEMES"
+          SCHEME=$(printf '%s' "$SCHEMES" | node -e '
+            let raw = "";
+            process.stdin.on("data", (chunk) => { raw += chunk; });
+            process.stdin.on("end", () => {
+              const parsed = JSON.parse(raw);
+              const project = parsed.project || parsed;
+              const schemes = (project && project.schemes) || [];
+              const picked = schemes.find((name) => /ios/i.test(name)) || schemes[0] || "";
+              process.stdout.write(picked);
+            });
+          ')
+          if [ -z "$SCHEME" ]; then
+            echo "Could not resolve an Xcode scheme from: $PROJ" >&2
+            exit 1
+          fi
+          echo "Using Xcode scheme: $SCHEME"
           xcodebuild \
-            -project src-tauri/gen/apple/Pureline.xcodeproj \
-            -scheme Pureline \
+            -project "$PROJ" \
+            -scheme "$SCHEME" \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath src-tauri/gen/apple/build \
@@ -221,8 +247,17 @@ jobs:
             build
       - name: Package unsigned IPA
         run: |
+          set -euo pipefail
+          APP=$(find src-tauri/gen/apple/build/Build/Products/Release-iphoneos -maxdepth 1 -name '*.app' -type d | head -n 1)
+          if [ -z "$APP" ]; then
+            echo "No built .app found under Release-iphoneos" >&2
+            find src-tauri/gen/apple/build/Build/Products -maxdepth 2 -print >&2 || true
+            exit 1
+          fi
+          echo "Packaging app: $APP"
+          rm -rf release Payload
           mkdir -p release Payload
-          cp -R src-tauri/gen/apple/build/Build/Products/Release-iphoneos/Pureline.app Payload/
+          cp -R "$APP" Payload/
           zip -qry release/Pureline-ios-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
