@@ -31,17 +31,101 @@ export function paragraphText(p) {
   return out.replace(/\u00a0/g, ' ');
 }
 
+/**
+ * Computes the smallest single CharacterData edit turning `prev` into `next`
+ * (common prefix/suffix kept). Returns null when the text is unchanged.
+ * Exported for tests: keeping this minimal is what lets iOS retain its
+ * autocapitalisation/autocorrect context during smart typography edits.
+ */
+export function diffTextEdit(prev, next) {
+  const before = String(prev == null ? '' : prev);
+  const after = String(next == null ? '' : next);
+  if (before === after) return null;
+  let start = 0;
+  const max = Math.min(before.length, after.length);
+  while (start < max && before.charCodeAt(start) === after.charCodeAt(start)) start += 1;
+  let beforeEnd = before.length;
+  let afterEnd = after.length;
+  while (
+    beforeEnd > start
+    && afterEnd > start
+    && before.charCodeAt(beforeEnd - 1) === after.charCodeAt(afterEnd - 1)
+  ) {
+    beforeEnd -= 1;
+    afterEnd -= 1;
+  }
+  return {
+    start,
+    removeCount: beforeEnd - start,
+    insert: after.slice(start, afterEnd),
+  };
+}
+
+/**
+ * Applies a text change to an existing text node in place when possible, so
+ * the node (and the WebView's keyboard context around it) is never replaced.
+ * Returns true when the node was modified.
+ */
+function updateTextNode(node, next) {
+  const edit = diffTextEdit(node.data, next);
+  if (!edit) return false;
+  if (typeof node.replaceData === 'function') {
+    node.replaceData(edit.start, edit.removeCount, edit.insert);
+  } else {
+    node.data = next;
+  }
+  return true;
+}
+
+function isBr(node) {
+  return Boolean(node) && node.nodeType === ELEMENT_NODE && node.tagName === 'BR';
+}
+
+function onlyTextNodes(p) {
+  let seen = false;
+  for (const node of p.childNodes) {
+    if (node.nodeType !== TEXT_NODE) return false;
+    seen = true;
+  }
+  return seen;
+}
+
+/**
+ * Writes `value` into a single existing text node if the paragraph already has
+ * only text children (merging any split text nodes into the first one in
+ * place); otherwise rebuilds the paragraph content from scratch.
+ */
+function writeParagraphText(p, value) {
+  if (p.childNodes.length === 1 && p.firstChild.nodeType === TEXT_NODE) {
+    updateTextNode(p.firstChild, value);
+    return;
+  }
+  if (onlyTextNodes(p)) {
+    const first = p.firstChild;
+    updateTextNode(first, value);
+    let node = first.nextSibling;
+    while (node) {
+      const next = node.nextSibling;
+      p.removeChild(node);
+      node = next;
+    }
+    return;
+  }
+  p.textContent = '';
+  p.appendChild(document.createTextNode(value));
+}
+
 /** Replaces a paragraph's contents with plain text (or a <br> placeholder when empty). */
 export function setParagraphText(p, text) {
   const value = text == null ? '' : String(text);
   if (value === '') {
-    if (p.childNodes.length === 1 && p.firstChild.nodeName === 'BR') return;
+    if (p.childNodes.length === 1 && isBr(p.firstChild)) return;
     p.textContent = '';
     p.appendChild(document.createElement('br'));
     return;
   }
   if (p.childNodes.length === 1 && p.firstChild.nodeType === TEXT_NODE && p.firstChild.data === value) return;
-  p.textContent = value;
+  writeParagraphText(p, value);
 }
 
 /** Creates a clean <p> with the given plain text. */
@@ -69,11 +153,15 @@ export function sanitizeParagraph(p) {
   const text = paragraphText(p);
   const only = p.childNodes.length === 1 ? p.firstChild : null;
   if (text === '') {
-    if (!(only && only.nodeType === ELEMENT_NODE && only.tagName === 'BR')) {
+    if (!isBr(only)) {
       p.textContent = '';
       p.appendChild(document.createElement('br'));
     }
-  } else if (!(only && only.nodeType === TEXT_NODE && only.data === text)) {
+  } else if (only && only.nodeType === TEXT_NODE) {
+    updateTextNode(only, text);
+  } else if (onlyTextNodes(p)) {
+    writeParagraphText(p, text);
+  } else {
     p.textContent = text;
   }
   for (const attr of Array.from(p.attributes)) {
