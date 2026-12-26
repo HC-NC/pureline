@@ -79,6 +79,21 @@ button {
   touch-action: pan-y;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
+  /* Edge fog: text dissolves into --bg under the floating islands. */
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--edge-fog-top),
+    #000 calc(100% - var(--edge-fog-bottom)),
+    transparent 100%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    transparent 0,
+    #000 var(--edge-fog-top),
+    #000 calc(100% - var(--edge-fog-bottom)),
+    transparent 100%
+  );
 }
 
 /* Typewriter mode: half the visible band of padding on both sides centres the

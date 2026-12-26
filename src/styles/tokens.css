@@ -29,6 +29,8 @@
   --island-bg: var(--bg-raised);
   --island-border: var(--rule);
   --island-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), 0 6px 18px rgba(0, 0, 0, 0.06);
+  --edge-fog-top: calc(var(--topbar-h) + 6px);
+  --edge-fog-bottom: calc(var(--statusbar-h) + 6px);
 }
 
 /* While the keyboard is up the home-indicator safe area sits under the
