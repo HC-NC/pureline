@@ -437,6 +437,29 @@
   outline-offset: 1px;
 }
 
+.setting__btn {
+  flex: none;
+  padding: 0.3rem 0.6rem;
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 0.75rem;
+  transition: background-color var(--dur) var(--ease);
+}
+
+.setting__btn:hover,
+.setting__btn:focus-visible {
+  background: rgba(127, 127, 127, 0.1);
+  outline: none;
+}
+
+.setting__btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
 .switch {
   position: relative;
   flex: none;
@@ -506,7 +529,8 @@
   .drawer,
   .switch,
   .switch::after,
-  .files-action {
+  .files-action,
+  .setting__btn {
     transition: none;
   }
 }

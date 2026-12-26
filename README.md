@@ -49,6 +49,10 @@ Download `Pureline-android.apk` from the release and install it (allow
   paragraph indent and spacing.
 - Light / dark themes, typewriter mode, paragraph focus mode with dimming,
   smart typography, optional typing audio, and spellcheck.
+- Quiet floating find & replace (`Mod+F` or the Find trigger) with match
+  counts, wrapping navigation, case toggle, and replace current/all.
+- Reading (zen) mode hides both bars; restore by tapping the top edge,
+  pressing `Esc`, or toggling from Settings (`Mod+Shift+.`).
 - Smart typography: `--` → `—`, `...` → `…`, straight quotes → `«`/`»`, and
   simple `• ` / `- ` list continuation (second Enter on an empty item exits).
 - Minimal top bar with Files and Settings overlay drawers. Desktop supports
@@ -94,9 +98,10 @@ use `localStorage`.
 ## Shortcuts
 
 - `Mod+S` save · `Mod+O` open · `Mod+F` find & replace · `Alt+N` / `Mod+Shift+N` new
-- `Mod+Shift+F` focus mode · `Mod+Shift+T` typewriter mode
+- `Mod+Shift+F` focus mode · `Mod+Shift+T` typewriter mode · `Mod+Shift+.` reading (zen) mode
 - `Mod+Shift+D` toggle theme · `Mod+Shift+M` toggle typing audio
-- `Escape` closes the dialog, then the drawer
+- `Escape` closes the find bar, restores reading-mode bars, then the dialog, then the drawer
+- Reading mode hides both bars completely; tap the top edge (pill hint), press `Esc`, or use `Mod+Shift+.` to restore them
 
 ## Development
 

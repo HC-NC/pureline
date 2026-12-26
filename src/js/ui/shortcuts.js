@@ -8,12 +8,13 @@
  *   Mod+Shift+N    new file
  *   Mod+Shift+F    toggle focus mode
  *   Mod+Shift+T    toggle typewriter mode
+ *   Mod+Shift+.    toggle reading (zen) mode — both bars hidden
  *   Mod+Shift+D    toggle light/dark theme
  *   Mod+Shift+M    toggle typing audio (mute)
  *   Escape         close the topmost dialog/drawer (handled by onEscape)
  */
 
-import { toggleAudio, toggleFocus, toggleTypewriter } from './modes.js';
+import { toggleAudio, toggleFocus, toggleTypewriter, toggleZen } from './modes.js';
 import { toggleTheme } from './theme.js';
 
 export function attachShortcuts({ actions = {}, onEscape } = {}) {
@@ -73,6 +74,11 @@ export function attachShortcuts({ actions = {}, onEscape } = {}) {
       case 'm':
         event.preventDefault();
         toggleAudio();
+        break;
+      case '.':
+      case '>':
+        event.preventDefault();
+        toggleZen();
         break;
       default:
         break;

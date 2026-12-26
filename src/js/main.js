@@ -17,8 +17,9 @@ import { attachDrawerGestures } from './ui/drawer-gestures.js';
 import { attachFilesPanel } from './ui/files-panel.js';
 import { attachSettingsPanel } from './ui/settings-panel.js';
 import { attachFindBar } from './ui/find.js';
+import { attachZen } from './ui/zen.js';
 import { attachShortcuts } from './ui/shortcuts.js';
-import { applyModeClasses, toggleAudio, toggleFocus, toggleTypewriter } from './ui/modes.js';
+import { applyModeClasses, isZen, setZen, toggleAudio, toggleFocus, toggleTypewriter } from './ui/modes.js';
 import { toggleTheme } from './ui/theme.js';
 import { installStorageBridge } from './storage/bridge.js';
 import { attachDocumentSession } from './storage/document-session.js';
@@ -90,6 +91,7 @@ function boot() {
   });
   if (topbar) topbar.setSaveState('new');
 
+  const zen = attachZen({ drawer });
   const statusbar = attachStatusbar({ editor, store });
   const findBar = attachFindBar({ editor });
   if (findBar) actions.find = () => findBar.toggle();
@@ -128,6 +130,10 @@ function boot() {
     actions,
     onEscape: () => {
       if (findBar && findBar.close()) return;
+      if (isZen()) {
+        setZen(false);
+        return;
+      }
       drawer.close();
     },
   });
@@ -165,6 +171,7 @@ function boot() {
     filesPanel,
     settingsPanel,
     findBar,
+    zen,
     gestures,
     actions,
     typewriter,

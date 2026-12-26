@@ -21,3 +21,71 @@
     transition: none;
   }
 }
+
+/* --- Reading mode (zen) -------------------------------------------------- */
+
+/* Zero-height chrome tokens keep scroller padding, hot-zones, drawers and
+   typewriter band insets aligned with the hidden bars. */
+.zen-mode {
+  --topbar-h: 0px;
+  --statusbar-h: 0px;
+}
+
+.zen-mode .topbar,
+.zen-mode .statusbar {
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--dur) var(--ease),
+    visibility 0s linear var(--dur);
+}
+
+/* Quiet top-edge strip: tapping anywhere along it (or the small pill hint)
+   brings both bars back. Inactive outside reading mode. */
+.zen-restore {
+  position: fixed;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: 46;
+  height: calc(26px + env(safe-area-inset-top, 0px));
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.zen-restore[hidden] {
+  display: none;
+}
+
+.zen-restore::after {
+  content: "";
+  position: absolute;
+  top: calc(6px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  width: 34px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--ink-faint);
+  opacity: 0.38;
+  transform: translateX(-50%);
+  transition: opacity var(--dur) var(--ease);
+}
+
+.zen-restore:hover::after,
+.zen-restore:focus-visible::after {
+  opacity: 0.72;
+}
+
+.zen-restore:focus-visible {
+  outline: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zen-mode .topbar,
+  .zen-mode .statusbar,
+  .zen-restore::after {
+    transition: none;
+  }
+}

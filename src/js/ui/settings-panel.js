@@ -8,6 +8,7 @@
 import { emitter } from '../core/emitter.js';
 import { store } from '../core/store.js';
 import { FONT_FAMILIES, LOCAL_FONT_PREFIX, sanitizeCustomFont } from '../core/fonts.js';
+import { isZen, toggleZen } from './modes.js';
 import { numberRow, segmentedRow, selectRow, toggleRow } from './controls.js';
 import { attachVersionFooter } from './version-footer.js';
 
@@ -188,6 +189,29 @@ export function attachSettingsPanel({ container, bridge = null, close } = {}) {
     onChange: (checked) => store.set({ statusBar: checked }),
   });
 
+  const zenRow = (() => {
+    const row = document.createElement('div');
+    row.className = 'setting setting--toggle';
+    const label = document.createElement('span');
+    label.className = 'setting__label';
+    label.textContent = 'Reading mode';
+    const action = document.createElement('button');
+    action.type = 'button';
+    action.className = 'setting__btn';
+    action.textContent = 'Hide bars';
+    action.addEventListener('click', () => {
+      toggleZen();
+      if (typeof close === 'function') close();
+    });
+    row.append(label, action);
+    return {
+      el: row,
+      set(active) {
+        action.textContent = active ? 'Show bars' : 'Hide bars';
+      },
+    };
+  })();
+
   function addGroup(title, rows, open = false) {
     const section = document.createElement('section');
     section.className = 'settings-group';
@@ -219,7 +243,7 @@ export function attachSettingsPanel({ container, bridge = null, close } = {}) {
   addGroup('Typography', [fontRow, customFontRow, sizeRow, lineHeightRow], true);
   addGroup('Paragraphs & Spacing', [indentRow, gapRow]);
   addGroup('Page Margins', [marginRow]);
-  addGroup('Modes & Appearance', [themeRow, typewriterRow, focusRow, dimRow]);
+  addGroup('Modes & Appearance', [themeRow, typewriterRow, focusRow, dimRow, zenRow]);
   addGroup('Behavior & Audio', [spellcheckRow, smartRow, autosaveRow, audioRow, statusRow]);
 
   const versionFooter = attachVersionFooter({ container: body, bridge, close });
@@ -241,11 +265,13 @@ export function attachSettingsPanel({ container, bridge = null, close } = {}) {
     autosaveRow.set(Boolean(config.autosave));
     audioRow.set(!config.muted);
     statusRow.set(Boolean(config.statusBar));
+    zenRow.set(isZen());
   }
 
   sync();
   const offConfig = emitter.on('config', (config) => sync(config));
   const offTheme = emitter.on('theme', () => sync(store.get()));
+  const offZen = emitter.on('zen:change', () => sync(store.get()));
 
   return {
     el: container,
@@ -253,6 +279,7 @@ export function attachSettingsPanel({ container, bridge = null, close } = {}) {
     destroy() {
       offConfig();
       offTheme();
+      offZen();
       if (versionFooter) versionFooter.destroy();
       container.textContent = '';
     },
