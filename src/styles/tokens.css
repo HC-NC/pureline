@@ -1,4 +1,5 @@
-/* tokens.css — design tokens and the two palettes (light paper / dark graphite). */
+/* tokens.css — design tokens and theme presets (light, paper, dark, oled).
+   The custom theme is applied as inline custom properties by core/store.js. */
 
 :root {
   --font-editor: ui-serif, "New York", "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, "Times New Roman", serif;
@@ -52,6 +53,19 @@ html[data-keyboard="true"] {
   --danger: #b3412f;
 }
 
+[data-theme="paper"] {
+  color-scheme: light;
+  --bg: #f2e7d5;
+  --bg-raised: #e9dcc6;
+  --ink: #33291c;
+  --ink-soft: #7a6a55;
+  --ink-faint: #ab9c85;
+  --rule: rgba(51, 41, 28, 0.14);
+  --accent: #9c5b24;
+  --selection: rgba(156, 91, 36, 0.22);
+  --danger: #b3412f;
+}
+
 [data-theme="dark"] {
   color-scheme: dark;
   --bg: #1b1c1e;
@@ -62,5 +76,18 @@ html[data-keyboard="true"] {
   --rule: rgba(218, 214, 205, 0.12);
   --accent: #d39a6a;
   --selection: rgba(211, 154, 106, 0.26);
+  --danger: #e07a66;
+}
+
+[data-theme="oled"] {
+  color-scheme: dark;
+  --bg: #000000;
+  --bg-raised: #0c0c0d;
+  --ink: #f0efe9;
+  --ink-soft: #96948e;
+  --ink-faint: #5c5a55;
+  --rule: rgba(240, 239, 233, 0.14);
+  --accent: #d39a6a;
+  --selection: rgba(211, 154, 106, 0.28);
   --danger: #e07a66;
 }

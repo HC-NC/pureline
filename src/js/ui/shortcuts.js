@@ -11,7 +11,7 @@
  *   Mod+Shift+F    toggle focus mode
  *   Mod+Shift+T    toggle typewriter mode
  *   Mod+Shift+.    toggle reading (zen) mode — both bars hidden
- *   Mod+Shift+D    toggle light/dark theme
+ *   Mod+Shift+D    cycle theme presets (light → paper → dark → oled)
  *   Mod+Shift+M    toggle typing audio (mute)
  *   Escape         close the topmost dialog/drawer (handled by onEscape)
  */

@@ -8,21 +8,75 @@
   <meta name="format-detection" content="telephone=no">
   <title>pureline</title>
   <script>
-    /* First-paint theme guard: resolve the persisted theme before CSS renders. */
+    /* First-paint theme guard: resolve the persisted theme before CSS renders.
+       Keep in sync with THEME_PRESETS / resolveTheme / themeApplication in
+       src/js/core/store.js (tests/theme.test.mjs asserts they agree). */
     (function () {
       window.__purelineVersion = '__PURELINE_VERSION__';
+      var root = document.documentElement;
       try {
         if (window.__purelineHost === 'scriptable') {
-          document.documentElement.setAttribute('data-platform', 'scriptable');
+          root.setAttribute('data-platform', 'scriptable');
         }
       } catch (err) { /* keep the default platform */ }
       try {
+        var PRESETS = {
+          light: { scheme: 'light', bg: '#f3efe6', surface: '#ebe6da', text: '#26231e', muted: '#7b7468', accent: '#8c5a2c' },
+          paper: { scheme: 'light', bg: '#f2e7d5', surface: '#e9dcc6', text: '#33291c', muted: '#7a6a55', accent: '#9c5b24' },
+          dark: { scheme: 'dark', bg: '#1b1c1e', surface: '#242629', text: '#dad6cd', muted: '#8f8b82', accent: '#d39a6a' },
+          oled: { scheme: 'dark', bg: '#000000', surface: '#0c0c0d', text: '#f0efe9', muted: '#96948e', accent: '#d39a6a' }
+        };
+        var CUSTOM_DEFAULTS = { bg: '#f3efe6', text: '#26231e', muted: '#7b7468', accent: '#8c5a2c', surface: '#ebe6da' };
         var saved = JSON.parse(localStorage.getItem('pureline.config.v1') || 'null');
-        var theme = saved && saved.theme;
-        if (theme !== 'light' && theme !== 'dark') {
-          theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        var rawTheme = saved && saved.theme;
+        if (rawTheme === 'system') rawTheme = 'auto';
+        if (rawTheme === 'sepia') rawTheme = 'paper';
+        var dark = Boolean(window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        var theme = rawTheme;
+        if (theme === 'auto') theme = dark ? 'dark' : 'light';
+        if (theme !== 'light' && theme !== 'paper' && theme !== 'dark'
+          && theme !== 'oled' && theme !== 'custom') {
+          theme = dark ? 'dark' : 'light';
         }
-        document.documentElement.setAttribute('data-theme', theme);
+        function hex(value, fallback) {
+          if (typeof value !== 'string') return fallback;
+          var text = value.trim();
+          if (/^#[0-9a-f]{6}$/i.test(text)) return text.toLowerCase();
+          if (/^#[0-9a-f]{3}$/i.test(text)) {
+            return ('#' + text[1] + text[1] + text[2] + text[2] + text[3] + text[3]).toLowerCase();
+          }
+          return fallback;
+        }
+        var metaColor;
+        if (theme === 'custom') {
+          var raw = (saved && saved.customTheme) || {};
+          var colors = {};
+          for (var key in CUSTOM_DEFAULTS) colors[key] = hex(raw[key], CUSTOM_DEFAULTS[key]);
+          var rgb = hex(colors.bg, '#ffffff');
+          function channel(start) {
+            var c = parseInt(rgb.slice(start, start + 2), 16) / 255;
+            return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+          }
+          var luminance = 0.2126 * channel(1) + 0.7152 * channel(3) + 0.0722 * channel(5);
+          var scheme = luminance < 0.35 ? 'dark' : 'light';
+          root.setAttribute('data-theme', 'custom');
+          root.style.setProperty('--bg', colors.bg);
+          root.style.setProperty('--bg-raised', colors.surface);
+          root.style.setProperty('--ink', colors.text);
+          root.style.setProperty('--ink-soft', colors.muted);
+          root.style.setProperty('--ink-faint', 'color-mix(in srgb, ' + colors.muted + ' 62%, ' + colors.bg + ')');
+          root.style.setProperty('--rule', 'color-mix(in srgb, ' + colors.text + ' 12%, transparent)');
+          root.style.setProperty('--accent', colors.accent);
+          root.style.setProperty('--selection', 'color-mix(in srgb, ' + colors.accent + ' 24%, transparent)');
+          root.style.setProperty('--danger', scheme === 'dark' ? '#e07a66' : '#b3412f');
+          root.style.colorScheme = scheme;
+          metaColor = colors.bg;
+        } else {
+          root.setAttribute('data-theme', theme);
+          metaColor = PRESETS[theme].bg;
+        }
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute('content', metaColor);
       } catch (err) { /* keep the default theme */ }
     })();
   </script>
