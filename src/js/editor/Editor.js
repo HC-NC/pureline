@@ -144,11 +144,11 @@ export class Editor {
   }
 
   /**
-   * Replaces the serialized text range [start, end) with literal text while
+   * Replaces the plain text range [start, end) with literal text while
    * keeping the paragraph DOM nodes (and caret) intact. Emits editor:change.
    */
   replaceRange(start, end, replacement = '') {
-    const text = this.getText();
+    const text = this.getPlainText();
     const from = Math.min(Math.max(Math.floor(Number(start) || 0), 0), text.length);
     const to = Math.min(Math.max(Math.floor(Number(end) || from), from), text.length);
     const insert = replacement == null ? '' : String(replacement);

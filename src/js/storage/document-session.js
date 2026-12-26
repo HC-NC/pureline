@@ -139,7 +139,8 @@ export function attachDocumentSession({
     clearTimer();
     const content = editor.getText();
     const revAtStart = revision;
-    const suggestedName = name || suggestFileName(content);
+    const nameSource = typeof editor.getPlainText === 'function' ? editor.getPlainText() : content;
+    const suggestedName = name || suggestFileName(nameSource);
 
     setState('saving');
     let result = null;
@@ -363,7 +364,7 @@ export function attachDocumentSession({
     const content = input && input.text != null ? String(input.text) : '';
     if (!content) return null;
     const captureName = input && input.name ? String(input.name) : null;
-    const currentText = editor.getText();
+    const currentText = typeof editor.getPlainText === 'function' ? editor.getPlainText() : editor.getText();
     const hasDocument = Boolean(name) || currentText.length > 0;
     const action = resolveCaptureAction(input.mode, hasDocument);
 

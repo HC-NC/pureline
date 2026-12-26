@@ -30,6 +30,7 @@ export function attachStatusbar({ editor, store: configStore = store } = {}) {
   const tracker = createSessionTracker();
 
   function currentText() {
+    if (editor && typeof editor.getPlainText === 'function') return editor.getPlainText();
     if (editor && typeof editor.getText === 'function') return editor.getText();
     const article = document.getElementById('editor');
     return article ? article.innerText : '';

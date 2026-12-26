@@ -174,7 +174,7 @@ export function attachFindBar({ editor } = {}) {
   }
 
   function refresh({ anchor = null, select = true } = {}) {
-    const text = editor.getText();
+    const text = editor.getPlainText();
     matches = findMatches(text, queryInput.value, { caseSensitive });
     if (matches.length === 0) {
       activeIndex = -1;
@@ -216,7 +216,7 @@ export function attachFindBar({ editor } = {}) {
   }
 
   function replaceAll() {
-    const text = editor.getText();
+    const text = editor.getPlainText();
     const all = findMatches(text, queryInput.value, { caseSensitive });
     if (all.length === 0) return;
     const insert = replaceInput.value;
@@ -242,7 +242,7 @@ export function attachFindBar({ editor } = {}) {
     const offsets = selectionOffsets();
     let anchor = offsets ? offsets.start : 0;
     if (offsets && !offsets.collapsed) {
-      const selected = editor.getText().slice(offsets.start, offsets.end);
+      const selected = editor.getPlainText().slice(offsets.start, offsets.end);
       if (selected && !selected.includes('\n') && selected.length <= 160) queryInput.value = selected;
     }
     lastMatchStart = null;
