@@ -226,6 +226,13 @@ export function sanitizeConfig(raw) {
 
 function read() {
   try {
+    if (typeof window !== 'undefined' && typeof window.__purelineInitialConfig === 'string' && window.__purelineInitialConfig) {
+      return sanitizeConfig(JSON.parse(window.__purelineInitialConfig));
+    }
+  } catch (err) {
+    /* fall through to localStorage */
+  }
+  try {
     const raw = localStorage.getItem(STORAGE_KEY);
     return sanitizeConfig(raw ? JSON.parse(raw) : null);
   } catch (err) {
@@ -234,10 +241,17 @@ function read() {
 }
 
 function persist() {
+  const serialized = JSON.stringify(config);
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(config));
+    localStorage.setItem(STORAGE_KEY, serialized);
   } catch (err) {
     /* storage unavailable (private mode, file:// restrictions) — run in memory */
+  }
+  try {
+    const api = typeof window !== 'undefined' ? window.__pureline : null;
+    if (api && typeof api.saveConfig === 'function') api.saveConfig(serialized);
+  } catch (err) {
+    /* host config persistence is best-effort */
   }
 }
 

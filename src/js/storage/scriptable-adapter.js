@@ -53,6 +53,19 @@ const captureListeners = [];
 const pendingCaptures = [];
 let incoming = null;
 let pendingDraftMeta = null;
+let pendingConfig = null;
+let configPending = false;
+let configTimer = 0;
+
+function flushConfig() {
+  if (configTimer) {
+    window.clearTimeout(configTimer);
+    configTimer = 0;
+  }
+  if (!configPending) return;
+  configPending = false;
+  signal('config-save');
+}
 
 function removePendingPush(entry) {
   const index = pendingPush.indexOf(entry);
@@ -213,6 +226,26 @@ function installIpc() {
     }
   };
 
+  api.nativeConfigSaved = () => {
+    /* persistence is fire-and-forget */
+  };
+
+  api.takeConfig = () => {
+    const value = pendingConfig;
+    pendingConfig = null;
+    return value;
+  };
+
+  api.saveConfig = (json) => {
+    pendingConfig = String(json == null ? '' : json);
+    configPending = true;
+    if (configTimer) window.clearTimeout(configTimer);
+    configTimer = window.setTimeout(() => {
+      configTimer = 0;
+      flushConfig();
+    }, 150);
+  };
+
   api.nativeError = (operation, message) => {
     const op = String(operation || 'save');
     let kind = 'save';
@@ -227,6 +260,14 @@ function installIpc() {
 
 export function createScriptableAdapter() {
   installIpc();
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+    window.addEventListener('pagehide', flushConfig);
+    if (typeof document !== 'undefined' && document.addEventListener) {
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') flushConfig();
+      });
+    }
+  }
 
   return {
     kind: 'scriptable',

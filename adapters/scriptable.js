@@ -33,6 +33,7 @@
     + JSON.stringify(APP_VERSION).replace(/</g, '\\u003c') + ';<\/script>';
   var CHUNK_SIZE = 64 * 1024;
   var STATE_FILE = 'pureline-state.json';
+  var CONFIG_FILE = 'pureline-config.json';
   var DRAFT_FILE = 'pureline-draft.txt';
   var MAX_RECENT = 8;
 
@@ -71,6 +72,30 @@
 
   function stateFilePath() {
     return localFm.joinPath(stateDir(), STATE_FILE);
+  }
+
+  function configFilePath() {
+    return localFm.joinPath(stateDir(), CONFIG_FILE);
+  }
+
+  function readConfigRaw() {
+    try {
+      var path = configFilePath();
+      if (!localFm.fileExists(path)) return null;
+      var raw = localFm.readString(path);
+      if (!raw) return null;
+      var parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' ? raw : null;
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function scriptString(value) {
+    return JSON.stringify(String(value == null ? '' : value))
+      .replace(/</g, '\\u003c')
+      .replace(/\u2028/g, '\\u2028')
+      .replace(/\u2029/g, '\\u2029');
   }
 
   function emptyState() {
@@ -554,6 +579,32 @@
     await safeEval('window.__pureline.nativeDraftCleared()');
   }
 
+  async function handleConfigSave() {
+    var json = await safeEval('window.__pureline.takeConfig()');
+    if (json != null) {
+      var raw = String(json);
+      var valid = false;
+      try {
+        var parsed = JSON.parse(raw);
+        valid = Boolean(parsed && typeof parsed === 'object');
+      } catch (err) {
+        valid = false;
+      }
+      if (valid) {
+        try {
+          var dir = stateDir();
+          if (!localFm.fileExists(dir) && typeof localFm.createDirectory === 'function') {
+            localFm.createDirectory(dir, true);
+          }
+          localFm.writeString(configFilePath(), raw);
+        } catch (err) {
+          /* config persistence is best-effort */
+        }
+      }
+    }
+    await safeEval('window.__pureline.nativeConfigSaved()');
+  }
+
   // --- self-update ---------------------------------------------------------
 
   function versionParts(value) {
@@ -694,6 +745,7 @@
         if (type === 'draft-save') return handleDraftSave(actionParam(url, 'name'));
         if (type === 'draft-read') return handleDraftRead();
         if (type === 'draft-clear') return handleDraftClear();
+        if (type === 'config-save') return handleConfigSave();
         if (type === 'update') return handleUpdate();
         return null;
       })
@@ -725,11 +777,15 @@
 
   // --- boot ----------------------------------------------------------------
 
+  var initialConfig = readConfigRaw();
+  var configMarker = '<script>window.__purelineInitialConfig = '
+    + (initialConfig == null ? 'null' : scriptString(initialConfig)) + ';<\/script>';
+  var injected = HOST_MARKER + configMarker;
   var pageHtml = PURELINE_HTML;
   if (pageHtml.indexOf('<head>') !== -1) {
-    pageHtml = pageHtml.replace('<head>', '<head>' + HOST_MARKER);
+    pageHtml = pageHtml.replace('<head>', '<head>' + injected);
   } else {
-    pageHtml = HOST_MARKER + pageHtml;
+    pageHtml = injected + pageHtml;
   }
 
   try {
@@ -742,7 +798,7 @@
         type === 'open' || type === 'save' || type === 'saveAs' || type === 'ready' || type === 'new'
         || type === 'recent-list' || type === 'recent-open' || type === 'recent-remove'
         || type === 'draft-save' || type === 'draft-read' || type === 'draft-clear'
-        || type === 'update'
+        || type === 'config-save' || type === 'update'
       ) {
         if (loaded) runAction(type, url);
         else queue.push({ type: type, url: url });
